@@ -1,0 +1,40 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { orderInputSchema } from "./order-schema";
+import { JAR_PRICE_PAISE, orderTotalPaise } from "./pricing";
+import { isInSrinagar } from "./srinagar";
+
+type PlaceOrderResult = { ok: true; orderId: string } | { ok: false; error: string };
+
+export const placeOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => orderInputSchema.parse(d))
+  .handler(async ({ data, context }): Promise<PlaceOrderResult> => {
+    if (!isInSrinagar(data.lat, data.lng)) {
+      return { ok: false, error: "Sorry, we only deliver inside Srinagar." };
+    }
+    // The caller is verified above; the price is set here so a customer can never choose it.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin
+      .from("orders")
+      .insert({
+        customer_id: context.userId,
+        customer_name: data.customerName,
+        phone: data.phone,
+        address: data.address,
+        landmark: data.landmark,
+        lat: data.lat,
+        lng: data.lng,
+        quantity: data.quantity,
+        unit_price_paise: JAR_PRICE_PAISE,
+        total_paise: orderTotalPaise(data.quantity),
+        status: "placed",
+      })
+      .select("id")
+      .single();
+    if (error || !row) {
+      console.error("placeOrder failed", error);
+      return { ok: false, error: "We couldn't save your order. Please try again." };
+    }
+    return { ok: true, orderId: row.id };
+  });

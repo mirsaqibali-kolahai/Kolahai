@@ -1,0 +1,17 @@
+import { z } from "zod";
+import { MAX_JARS } from "./pricing";
+
+export const orderInputSchema = z.object({
+  customerName: z.string().trim().min(2, "Enter your name").max(80),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[6-9]\d{9}$/, "Enter a 10-digit mobile number"),
+  address: z.string().trim().min(5, "Enter your full address").max(300),
+  landmark: z.string().trim().max(120),
+  quantity: z.number().int().min(1).max(MAX_JARS),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
+export type OrderInput = z.infer<typeof orderInputSchema>;

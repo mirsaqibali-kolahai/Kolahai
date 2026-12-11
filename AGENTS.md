@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Price, quantity limit and delivery-area bounds live only in `src/lib/pricing.ts` and `src/lib/srinagar.ts`; the DB lat/lng CHECKs on `orders` mirror the bounds. Why: one source for business values.
+- Orders are inserted only by the `placeOrder` server function (service client after `requireSupabaseAuth`); `authenticated` has SELECT only on `orders`. Why: customers must never set price or status.
+- Order status changes and driver management go through SECURITY DEFINER SQL functions (`take_orders`, `mark_delivered`, `cancel_order`, `add_driver`, `remove_driver`) called with `supabase.rpc`. Why: role checks stay in the database.
+- Roles are granted by `claim_roles()` on sign-in: first account becomes `admin` (owner), emails in `driver_emails` become `driver`. Read them through `useAuth` (`src/hooks/use-auth.ts`).
+- Driver navigation uses Google Maps directions links built in `src/lib/route.ts`; there is no in-app map or maps key.
+- Signed-in pages live under `src/routes/_authenticated/` and render inside `AppShell`; public pages wrap themselves in `AppShell`.

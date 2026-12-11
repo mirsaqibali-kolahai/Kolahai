@@ -116,6 +116,7 @@ export type Database = {
     }
     Functions: {
       add_driver: { Args: { _email: string }; Returns: undefined }
+      cancel_order: { Args: { _id: string }; Returns: boolean }
       claim_roles: { Args: Record<PropertyKey, never>; Returns: undefined }
       has_role: {
         Args: {

@@ -8,6 +8,13 @@
       "when": 1797001389776,
       "tag": "0000_orders_roles_drivers",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797001651250,
+      "tag": "0001_pay_driver_on_delivery",
+      "breakpoints": true
     }
   ]
 }
