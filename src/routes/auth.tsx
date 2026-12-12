@@ -10,9 +10,9 @@ import { lovable } from "@/integrations/lovable";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Sign in — Jhelum Jal" },
+      { title: "Sign in — Kolahai" },
       { name: "description", content: "Sign in to book 20 litre water jars delivered in Srinagar." },
-      { property: "og:title", content: "Sign in — Jhelum Jal" },
+      { property: "og:title", content: "Sign in — Kolahai" },
       { property: "og:description", content: "Sign in to book 20 litre water jars delivered in Srinagar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

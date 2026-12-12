@@ -23,7 +23,8 @@ export const deliveryOrdersQuery = (userId: string) =>
       const { data, error } = await supabase
         .from("orders")
         .select("*")
-        .or(`status.eq.placed,and(status.eq.out_for_delivery,driver_id.eq.${userId})`)
+        .eq("status", "out_for_delivery")
+        .eq("driver_id", userId)
         .order("created_at", { ascending: true })
         .limit(200);
       if (error) throw error;
@@ -44,11 +45,17 @@ export const allOrdersQuery = queryOptions({
   },
 });
 
-export const driverEmailsQuery = queryOptions({
-  queryKey: ["driver-emails"],
-  queryFn: async () => {
-    const { data, error } = await supabase.from("driver_emails").select("email").order("email");
+export interface Driver {
+  email: string;
+  /** Null until the driver has signed in for the first time. */
+  userId: string | null;
+}
+
+export const driversQuery = queryOptions({
+  queryKey: ["drivers"],
+  queryFn: async (): Promise<Driver[]> => {
+    const { data, error } = await supabase.rpc("list_drivers");
     if (error) throw error;
-    return data.map((d) => d.email);
+    return data.map((d) => ({ email: d.email, userId: (d.user_id as string | null) ?? null }));
   },
 });

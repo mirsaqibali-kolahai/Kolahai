@@ -22,9 +22,9 @@ import {
 export const Route = createFileRoute("/_authenticated/deliveries")({
   head: () => ({
     meta: [
-      { title: "Deliveries — Jhelum Jal" },
+      { title: "Deliveries — Kolahai" },
       { name: "description", content: "Driver route for water jar deliveries in Srinagar." },
-      { property: "og:title", content: "Deliveries — Jhelum Jal" },
+      { property: "og:title", content: "Deliveries — Kolahai" },
       { property: "og:description", content: "Driver route for water jar deliveries in Srinagar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

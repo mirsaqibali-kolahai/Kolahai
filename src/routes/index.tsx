@@ -10,9 +10,9 @@ const description =
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Jhelum Jal — 20 litre water jars delivered in Srinagar" },
+      { title: "Kolahai — 20 litre water jars delivered in Srinagar" },
       { name: "description", content: description },
-      { property: "og:title", content: "Jhelum Jal — 20 litre water jars delivered in Srinagar" },
+      { property: "og:title", content: "Kolahai — 20 litre water jars delivered in Srinagar" },
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

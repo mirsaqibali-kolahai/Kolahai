@@ -10,9 +10,9 @@ import { myOrdersQuery } from "@/lib/order-queries";
 export const Route = createFileRoute("/_authenticated/orders")({
   head: () => ({
     meta: [
-      { title: "My orders — Jhelum Jal" },
+      { title: "My orders — Kolahai" },
       { name: "description", content: "Track your water jar orders." },
-      { property: "og:title", content: "My orders — Jhelum Jal" },
+      { property: "og:title", content: "My orders — Kolahai" },
       { property: "og:description", content: "Track your water jar orders." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

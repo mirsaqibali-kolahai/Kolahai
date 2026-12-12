@@ -15,6 +15,13 @@
       "when": 1797001651250,
       "tag": "0001_pay_driver_on_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797064036393,
+      "tag": "0002_role_separation_addresses_admin_actions",
+      "breakpoints": true
     }
   ]
 }

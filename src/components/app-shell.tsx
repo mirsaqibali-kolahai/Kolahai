@@ -27,7 +27,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
         <Link to="/" className="flex min-w-0 items-center gap-2">
           <JarMark className="size-9 shrink-0" />
-          <span className="truncate font-display text-xl font-bold tracking-tight">Jhelum Jal</span>
+          <span className="truncate font-display text-xl font-bold tracking-tight">Kolahai</span>
         </Link>
         {isLoading ? null : user ? (
           <Button variant="ghost" size="sm" onClick={handleSignOut}>

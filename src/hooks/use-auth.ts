@@ -1,5 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { primaryRole } from "@/lib/roles";
 import type { Database } from "@/integrations/supabase/types";
 
 export type AppRole = Database["public"]["Enums"]["app_role"];
@@ -32,7 +33,7 @@ export function useAuth() {
   return {
     user: data?.user ?? null,
     isLoading: isPending,
-    isOwner: roles.includes("admin"),
-    canDeliver: roles.includes("driver") || roles.includes("admin"),
+    /** Null while signed out; otherwise the one area of the app this account uses. */
+    role: data?.user ? primaryRole(roles) : null,
   };
 }

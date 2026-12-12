@@ -18,9 +18,9 @@ import { isInSrinagar } from "@/lib/srinagar";
 export const Route = createFileRoute("/_authenticated/order")({
   head: () => ({
     meta: [
-      { title: "Book a water jar — Jhelum Jal" },
+      { title: "Book a water jar — Kolahai" },
       { name: "description", content: "Book a 20 litre water jar for delivery in Srinagar." },
-      { property: "og:title", content: "Book a water jar — Jhelum Jal" },
+      { property: "og:title", content: "Book a water jar — Kolahai" },
       { property: "og:description", content: "Book a 20 litre water jar for delivery in Srinagar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

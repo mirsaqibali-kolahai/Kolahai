@@ -15,9 +15,9 @@ import { formatRupees } from "@/lib/pricing";
 export const Route = createFileRoute("/_authenticated/owner")({
   head: () => ({
     meta: [
-      { title: "Owner — Jhelum Jal" },
+      { title: "Owner — Kolahai" },
       { name: "description", content: "Manage drivers and see every order." },
-      { property: "og:title", content: "Owner — Jhelum Jal" },
+      { property: "og:title", content: "Owner — Kolahai" },
       { property: "og:description", content: "Manage drivers and see every order." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

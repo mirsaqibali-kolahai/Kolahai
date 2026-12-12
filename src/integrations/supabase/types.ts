@@ -14,6 +14,40 @@ export type Database = {
   }
   public: {
     Tables: {
+      addresses: {
+        Row: {
+          address: string
+          created_at: string
+          id: string
+          label: string
+          landmark: string
+          lat: number
+          lng: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          created_at?: string
+          id?: string
+          label: string
+          landmark?: string
+          lat: number
+          lng: number
+          user_id?: string
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          id?: string
+          label?: string
+          landmark?: string
+          lat?: number
+          lng?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       driver_emails: {
         Row: {
           created_at: string
@@ -116,6 +150,11 @@ export type Database = {
     }
     Functions: {
       add_driver: { Args: { _email: string }; Returns: undefined }
+      admin_cancel_order: { Args: { _id: string }; Returns: boolean }
+      assign_order: {
+        Args: { _driver?: string; _id: string }
+        Returns: boolean
+      }
       cancel_order: { Args: { _id: string }; Returns: boolean }
       claim_roles: { Args: Record<PropertyKey, never>; Returns: undefined }
       has_role: {
@@ -124,6 +163,13 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      list_drivers: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          user_id: string
+        }[]
       }
       mark_delivered: { Args: { _id: string }; Returns: boolean }
       remove_driver: { Args: { _email: string }; Returns: undefined }
