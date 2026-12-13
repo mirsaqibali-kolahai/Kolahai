@@ -1,0 +1,3 @@
+create or replace function public.delivery_available_drivers() returns table(email text,user_id uuid) language sql stable security definer set search_path=public as $$ select d.email,u.id from public.driver_emails d join auth.users u on lower(u.email)=d.email and u.email_confirmed_at is not null join public.user_roles r on r.user_id=u.id and r.role='driver' where d.available and d.capacity_jars is not null order by d.email limit 100 $$;
+revoke execute on function public.delivery_available_drivers() from public,anon,authenticated;
+grant execute on function public.delivery_available_drivers() to service_role;

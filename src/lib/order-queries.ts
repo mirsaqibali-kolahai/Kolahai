@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { localDeliveryDate } from "./delivery-planner";
 
 export const myOrdersQuery = (userId: string) =>
   queryOptions({
@@ -25,6 +26,7 @@ export const deliveryOrdersQuery = (userId: string) =>
         .select("*")
         .eq("status", "out_for_delivery")
         .eq("driver_id", userId)
+        .or(`delivery_date.is.null,delivery_date.lte.${localDeliveryDate()}`)
         .order("created_at", { ascending: true })
         .limit(200);
       if (error) throw error;

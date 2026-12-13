@@ -39,4 +39,6 @@ use the editor.
 
 - Shared login screens use existing OAuth and redirect by the database role, never by the selected entry point. Why: selecting Admin cannot grant admin access.
 - Saved addresses use owner-scoped RLS and initial query loaders; booking reuses their coordinates. Why: address privacy and consistent delivery validation.
-- Order insertion triggers nearest-stop driver assignment in the database, with manual admin override. Why: assignment must not depend on a browser remaining open.
+- New order dates are assigned by a database trigger; daily route generation persists factory-start sequences and validates vehicle capacity atomically. Why: neither scheduling nor driver sequencing may depend on a browser staying open.
+- Road calculations use the authenticated Google Maps Routes connector only, in bounded server-side batches; unreachable stops stay queued, never substituted with straight-line distances. Why: saved sequences must reflect usable roads.
+- Legacy orders without delivery dates retain their original management flow; scheduled orders use protected daily batches and saved stop order. Why: preserve historical records without bypassing new delivery-cycle rules.

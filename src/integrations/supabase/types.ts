@@ -48,17 +48,148 @@ export type Database = {
         }
         Relationships: []
       }
+      delivery_batches: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          delivery_date: string
+          error: string | null
+          factory_lat: number | null
+          factory_lng: number | null
+          generation_token: string | null
+          started_at: string | null
+          status: string
+          unassigned_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          delivery_date: string
+          error?: string | null
+          factory_lat?: number | null
+          factory_lng?: number | null
+          generation_token?: string | null
+          started_at?: string | null
+          status?: string
+          unassigned_count?: number
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          delivery_date?: string
+          error?: string | null
+          factory_lat?: number | null
+          factory_lng?: number | null
+          generation_token?: string | null
+          started_at?: string | null
+          status?: string
+          unassigned_count?: number
+        }
+        Relationships: []
+      }
+      delivery_routes: {
+        Row: {
+          capacity_jars: number
+          created_at: string
+          delivery_date: string
+          distance_meters: number
+          distance_source: string
+          driver_id: string
+          duration_seconds: number
+          factory_lat: number
+          factory_lng: number
+          factory_name: string
+          id: string
+          status: string
+          total_jars: number
+        }
+        ComputedFields: never
+        Insert: {
+          capacity_jars: number
+          created_at?: string
+          delivery_date: string
+          distance_meters: number
+          distance_source?: string
+          driver_id: string
+          duration_seconds: number
+          factory_lat: number
+          factory_lng: number
+          factory_name: string
+          id?: string
+          status?: string
+          total_jars: number
+        }
+        Update: {
+          capacity_jars?: number
+          created_at?: string
+          delivery_date?: string
+          distance_meters?: number
+          distance_source?: string
+          driver_id?: string
+          duration_seconds?: number
+          factory_lat?: number
+          factory_lng?: number
+          factory_name?: string
+          id?: string
+          status?: string
+          total_jars?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delivery_routes_delivery_date_fkey"
+            columns: ["delivery_date"]
+            isOneToOne: false
+            referencedRelation: "delivery_batches"
+            referencedColumns: ["delivery_date"]
+          },
+        ]
+      }
+      delivery_settings: {
+        Row: {
+          cutoff_time: string
+          factory_lat: number | null
+          factory_lng: number | null
+          factory_name: string
+          id: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cutoff_time?: string
+          factory_lat?: number | null
+          factory_lng?: number | null
+          factory_name?: string
+          id?: boolean
+          updated_at?: string
+        }
+        Update: {
+          cutoff_time?: string
+          factory_lat?: number | null
+          factory_lng?: number | null
+          factory_name?: string
+          id?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       driver_emails: {
         Row: {
+          available: boolean
+          capacity_jars: number | null
           created_at: string
           email: string
         }
         ComputedFields: never
         Insert: {
+          available?: boolean
+          capacity_jars?: number | null
           created_at?: string
           email: string
         }
         Update: {
+          available?: boolean
+          capacity_jars?: number | null
           created_at?: string
           email?: string
         }
@@ -71,6 +202,7 @@ export type Database = {
           customer_id: string
           customer_name: string
           delivered_at: string | null
+          delivery_date: string | null
           driver_id: string | null
           id: string
           landmark: string
@@ -79,8 +211,10 @@ export type Database = {
           paid_at: string | null
           phone: string
           quantity: number
+          route_id: string | null
           rzp_order_id: string | null
           status: string
+          stop_sequence: number | null
           total_paise: number
           unit_price_paise: number
         }
@@ -91,6 +225,7 @@ export type Database = {
           customer_id: string
           customer_name: string
           delivered_at?: string | null
+          delivery_date?: string | null
           driver_id?: string | null
           id?: string
           landmark?: string
@@ -99,8 +234,10 @@ export type Database = {
           paid_at?: string | null
           phone: string
           quantity: number
+          route_id?: string | null
           rzp_order_id?: string | null
           status?: string
+          stop_sequence?: number | null
           total_paise: number
           unit_price_paise: number
         }
@@ -110,6 +247,7 @@ export type Database = {
           customer_id?: string
           customer_name?: string
           delivered_at?: string | null
+          delivery_date?: string | null
           driver_id?: string | null
           id?: string
           landmark?: string
@@ -118,12 +256,22 @@ export type Database = {
           paid_at?: string | null
           phone?: string
           quantity?: number
+          route_id?: string | null
           rzp_order_id?: string | null
           status?: string
+          stop_sequence?: number | null
           total_paise?: number
           unit_price_paise?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "orders_route_id_fkey"
+            columns: ["route_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_routes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
@@ -160,10 +308,22 @@ export type Database = {
         Returns: undefined
       }
       auto_assign_order: { Args: { _id: string }; Returns: string }
+      begin_delivery_batch: { Args: { _date: string }; Returns: string }
       cancel_order: { Args: { _id: string }; Returns: boolean }
       claim_roles: { Args: Record<PropertyKey, never>; Returns: undefined }
+      delivery_available_drivers: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          user_id: string
+        }[]
+      }
       distance_km: {
         Args: { _lat1: number; _lat2: number; _lng1: number; _lng2: number }
+        Returns: number
+      }
+      finish_delivery_batch: {
+        Args: { _date: string; _routes: Json; _token: string }
         Returns: number
       }
       has_role: {
@@ -182,6 +342,14 @@ export type Database = {
       }
       mark_delivered: { Args: { _id: string }; Returns: boolean }
       remove_driver: { Args: { _email: string }; Returns: undefined }
+      save_delivery_settings: {
+        Args: { _cutoff: string; _lat: number; _lng: number; _name: string }
+        Returns: undefined
+      }
+      save_driver_vehicle: {
+        Args: { _available: boolean; _capacity: number; _email: string }
+        Returns: undefined
+      }
       take_orders: { Args: { _ids?: string[] }; Returns: number }
     }
     Enums: {

@@ -17,6 +17,8 @@ import { placeOrder } from "@/lib/orders.functions";
 import { JAR_PRICE_PAISE, MAX_JARS, formatRupees } from "@/lib/pricing";
 import type { Point } from "@/lib/route";
 import { isInSrinagar } from "@/lib/srinagar";
+import { deliverySettingsQuery } from "@/lib/delivery-queries";
+import { formatDeliveryDate, scheduledDeliveryDate } from "@/lib/delivery-planner";
 
 export const Route = createFileRoute("/_authenticated/order")({
   head: () => ({
@@ -30,7 +32,7 @@ export const Route = createFileRoute("/_authenticated/order")({
     ],
   }),
   beforeLoad: ({ context }) => requireArea(context.queryClient, context.userId, "customer"),
-  loader: ({ context }) => context.queryClient.ensureQueryData(myAddressesQuery(context.userId)),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(myAddressesQuery(context.userId)), context.queryClient.ensureQueryData(deliverySettingsQuery)]),
   component: OrderPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
@@ -39,6 +41,7 @@ export const Route = createFileRoute("/_authenticated/order")({
 function OrderPage() {
   const { userId } = Route.useRouteContext();
   const { data: addresses } = useSuspenseQuery(myAddressesQuery(userId));
+  const { data: deliverySettings } = useSuspenseQuery(deliverySettingsQuery);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const place = useServerFn(placeOrder);
@@ -61,7 +64,7 @@ function OrderPage() {
         return;
       }
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
-      toast.success("Order placed. A driver will bring your water.");
+      toast.success("Order scheduled. Your delivery date is shown in My orders.");
       await navigate({ to: "/orders" });
     },
     onError: () => toast.error("We couldn't place your order. Please try again."),
@@ -118,6 +121,8 @@ function OrderPage() {
         <p className="mt-1 text-muted-foreground">
           {formatRupees(JAR_PRICE_PAISE)} per 20 L jar, delivery included.
         </p>
+        <p className="mt-2 text-sm font-medium text-primary">Delivery: {formatDeliveryDate(scheduledDeliveryDate(new Date(), deliverySettings.cutoff_time.slice(0, 5)))}</p>
+        <p className="mt-1 text-xs text-muted-foreground">Daily cutoff {deliverySettings.cutoff_time.slice(0, 5)} · Srinagar time. Final date confirmed when your order is placed.</p>
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-2xl border border-border bg-card p-4">

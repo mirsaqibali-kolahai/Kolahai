@@ -1,0 +1,55 @@
+import type { Point } from "./route";
+
+export const DELIVERY_TIME_ZONE = "Asia/Kolkata";
+export const MAX_BATCH_ORDERS = 100;
+
+export function localDeliveryDate(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: DELIVERY_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+export function scheduledDeliveryDate(now: Date, cutoff = "21:00"): string {
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: DELIVERY_TIME_ZONE, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(now);
+  const date = new Date(`${localDeliveryDate(now)}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + (time < `${cutoff}:00` ? 1 : 2));
+  return date.toISOString().slice(0, 10);
+}
+
+export function formatDeliveryDate(date: string): string {
+  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+}
+
+export interface DeliveryStop extends Point { id: string; quantity: number }
+export interface Vehicle { id: string; capacity: number }
+export interface PlannedRoute { driverId: string; capacity: number; stops: DeliveryStop[]; distanceMeters: number; durationSeconds: number }
+export interface RoadLeg { distanceMeters: number; durationSeconds: number }
+
+/** Matrix index zero is the factory. Missing road connections are never treated as zero. */
+export function distributeRoutes(stops: readonly DeliveryStop[], vehicles: readonly Vehicle[], matrix: readonly (readonly (RoadLeg | null)[])[]) {
+  const remaining = new Map(stops.map((stop, i) => [stop.id, { stop, index: i + 1 }]));
+  const routes: PlannedRoute[] = vehicles.map((v) => ({ driverId: v.id, capacity: v.capacity, stops: [], distanceMeters: 0, durationSeconds: 0 }));
+  const current = new Map(vehicles.map((v) => [v.id, 0]));
+  const loads = new Map(vehicles.map((v) => [v.id, 0]));
+  let changed = true;
+  while (remaining.size && changed) {
+    changed = false;
+    // Round-robin shortest-next-stop selection prevents the first driver taking the entire batch.
+    for (const route of [...routes].sort((a, b) => (loads.get(a.driverId) ?? 0) / a.capacity - (loads.get(b.driverId) ?? 0) / b.capacity)) {
+      const origin = current.get(route.driverId) ?? 0;
+      const load = loads.get(route.driverId) ?? 0;
+      const candidates = [...remaining.values()].filter(({ stop, index }) => stop.quantity + load <= route.capacity && matrix[origin]?.[index] != null);
+      candidates.sort((a, b) => (matrix[origin]?.[a.index]?.distanceMeters ?? Infinity) - (matrix[origin]?.[b.index]?.distanceMeters ?? Infinity) || a.stop.id.localeCompare(b.stop.id));
+      const next = candidates[0];
+      if (!next) continue;
+      const leg = matrix[origin]?.[next.index];
+      if (!leg) continue;
+      route.stops.push(next.stop);
+      route.distanceMeters += leg.distanceMeters;
+      route.durationSeconds += leg.durationSeconds;
+      loads.set(route.driverId, load + next.stop.quantity);
+      current.set(route.driverId, next.index);
+      remaining.delete(next.stop.id);
+      changed = true;
+    }
+  }
+  return { routes: routes.filter((r) => r.stops.length), unassigned: [...remaining.values()].map((s) => s.stop) };
+}

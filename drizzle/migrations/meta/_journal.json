@@ -43,6 +43,34 @@
       "when": 1797155512144,
       "tag": "0005_revoke_client_order_role_writes_fix_auto_override",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797156629311,
+      "tag": "0006_next_day_delivery_batches_and_saved_routes",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797156703005,
+      "tag": "0007_delivery_driver_resolution_and_factory_consistency",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797156983994,
+      "tag": "0008_protect_factory_snapshot_during_route_generation",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797157051659,
+      "tag": "0009_restrict_client_delivery_table_grants",
+      "breakpoints": true
     }
   ]
 }

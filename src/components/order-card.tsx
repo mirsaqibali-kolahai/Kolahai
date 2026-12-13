@@ -2,11 +2,12 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import type { Tables } from "@/integrations/supabase/types";
 import { formatRupees } from "@/lib/pricing";
+import { formatDeliveryDate } from "@/lib/delivery-planner";
 
 export type Order = Tables<"orders">;
 
 const STATUS: Record<string, { label: string; className: string }> = {
-  placed: { label: "Waiting for a driver", className: "bg-secondary text-secondary-foreground" },
+  placed: { label: "Scheduled", className: "bg-secondary text-secondary-foreground" },
   out_for_delivery: { label: "On the way", className: "bg-accent text-accent-foreground" },
   delivered: { label: "Delivered", className: "bg-success text-primary-foreground" },
   cancelled: { label: "Cancelled", className: "bg-muted text-muted-foreground" },
@@ -44,6 +45,7 @@ export function OrderCard({
                 month: "short",
                 hour: "numeric",
                 minute: "2-digit",
+                timeZone: "Asia/Kolkata",
               })}
             </p>
           </div>
@@ -54,6 +56,7 @@ export function OrderCard({
         {order.address}
         {order.landmark ? <span className="text-muted-foreground"> · near {order.landmark}</span> : null}
       </p>
+      {order.delivery_date ? <p className="mt-2 text-sm font-medium text-primary">Delivery: {formatDeliveryDate(order.delivery_date)}</p> : null}
       <p className="mt-2 text-sm font-medium">
         {order.status === "delivered" ? "Paid to driver: " : "Pay the driver: "}
         <span className="font-display text-base font-bold">{formatRupees(order.total_paise)}</span>

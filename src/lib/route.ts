@@ -44,13 +44,14 @@ export function stopNavigationUrl(stop: Point): string {
 // Google Maps links accept at most 9 waypoints before the destination.
 export const MAX_STOPS_PER_LINK = 10;
 
-export function routeNavigationUrl(stops: readonly Point[]): string | null {
+export function routeNavigationUrl(stops: readonly Point[], factory?: Point): string | null {
   const leg = stops.slice(0, MAX_STOPS_PER_LINK);
   const last = leg[leg.length - 1];
   if (!last) return null;
   const waypoints = leg.slice(0, -1).map(pt).join("|");
   return (
     `https://www.google.com/maps/dir/?api=1&destination=${pt(last)}&travelmode=driving` +
+    (factory ? `&origin=${pt(factory)}` : "") +
     (waypoints ? `&waypoints=${encodeURIComponent(waypoints)}` : "")
   );
 }

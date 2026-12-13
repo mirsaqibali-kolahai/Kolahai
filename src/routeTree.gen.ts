@@ -20,6 +20,7 @@ import { Route as AuthenticatedDeliveriesRouteImport } from './routes/_authentic
 import { Route as AuthenticatedOrderRouteImport } from './routes/_authenticated/order'
 import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated/orders'
 import { Route as AuthenticatedOwnerRouteImport } from './routes/_authenticated/owner'
+import { Route as ApiPublicJobsDeliveryRoutesRouteImport } from './routes/api/public/jobs/delivery-routes'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -75,6 +76,12 @@ const AuthenticatedOwnerRoute = AuthenticatedOwnerRouteImport.update({
   path: '/owner',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicJobsDeliveryRoutesRoute =
+  ApiPublicJobsDeliveryRoutesRouteImport.update({
+    id: '/api/public/jobs/delivery-routes',
+    path: '/api/public/jobs/delivery-routes',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/order': typeof AuthenticatedOrderRoute
   '/orders': typeof AuthenticatedOrdersRoute
   '/owner': typeof AuthenticatedOwnerRoute
+  '/api/public/jobs/delivery-routes': typeof ApiPublicJobsDeliveryRoutesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -99,6 +107,7 @@ export interface FileRoutesByTo {
   '/order': typeof AuthenticatedOrderRoute
   '/orders': typeof AuthenticatedOrdersRoute
   '/owner': typeof AuthenticatedOwnerRoute
+  '/api/public/jobs/delivery-routes': typeof ApiPublicJobsDeliveryRoutesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -113,6 +122,7 @@ export interface FileRoutesById {
   '/_authenticated/order': typeof AuthenticatedOrderRoute
   '/_authenticated/orders': typeof AuthenticatedOrdersRoute
   '/_authenticated/owner': typeof AuthenticatedOwnerRoute
+  '/api/public/jobs/delivery-routes': typeof ApiPublicJobsDeliveryRoutesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -127,6 +137,7 @@ export interface FileRouteTypes {
     | '/order'
     | '/orders'
     | '/owner'
+    | '/api/public/jobs/delivery-routes'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -139,6 +150,7 @@ export interface FileRouteTypes {
     | '/order'
     | '/orders'
     | '/owner'
+    | '/api/public/jobs/delivery-routes'
   id:
     | '__root__'
     | '/'
@@ -152,6 +164,7 @@ export interface FileRouteTypes {
     | '/_authenticated/order'
     | '/_authenticated/orders'
     | '/_authenticated/owner'
+    | '/api/public/jobs/delivery-routes'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -160,6 +173,7 @@ export interface RootRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
   AuthRoute: typeof AuthRoute
   DriverLoginRoute: typeof DriverLoginRoute
+  ApiPublicJobsDeliveryRoutesRoute: typeof ApiPublicJobsDeliveryRoutesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -241,6 +255,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOwnerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/jobs/delivery-routes': {
+      id: '/api/public/jobs/delivery-routes'
+      path: '/api/public/jobs/delivery-routes'
+      fullPath: '/api/public/jobs/delivery-routes'
+      preLoaderRoute: typeof ApiPublicJobsDeliveryRoutesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -271,6 +292,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
   AuthRoute: AuthRoute,
   DriverLoginRoute: DriverLoginRoute,
+  ApiPublicJobsDeliveryRoutesRoute: ApiPublicJobsDeliveryRoutesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
