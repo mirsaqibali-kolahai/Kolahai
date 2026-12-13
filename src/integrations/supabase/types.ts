@@ -155,8 +155,17 @@ export type Database = {
         Args: { _driver?: string; _id: string }
         Returns: boolean
       }
+      assign_waiting_orders: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      auto_assign_order: { Args: { _id: string }; Returns: string }
       cancel_order: { Args: { _id: string }; Returns: boolean }
       claim_roles: { Args: Record<PropertyKey, never>; Returns: undefined }
+      distance_km: {
+        Args: { _lat1: number; _lat2: number; _lng1: number; _lng2: number }
+        Returns: number
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

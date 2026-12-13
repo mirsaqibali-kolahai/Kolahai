@@ -1,8 +1,11 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Banknote, MapPin, Truck } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { LOGIN_INFO, LOGIN_PATH } from "@/components/login-screen";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
 import { JAR_PRICE_PAISE, formatRupees } from "@/lib/pricing";
+import { ROLE_HOME } from "@/lib/roles";
 
 const description =
   "Book a 20 litre water jar in Srinagar. Delivered to your door, pay the driver by cash or UPI.";
@@ -21,14 +24,10 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const steps = [
-  { icon: MapPin, title: "Share your location", text: "Tell us how many jars and where in Srinagar." },
-  { icon: Truck, title: "A driver heads your way", text: "Your order joins the driver's route right away." },
-  { icon: Banknote, title: "Pay at the door", text: "Cash or UPI to the driver when the jar arrives." },
-];
+const LOGINS = ["customer", "driver", "admin"] as const;
 
 function Index() {
-  const price = formatRupees(JAR_PRICE_PAISE);
+  const { user, role } = useAuth();
   return (
     <AppShell>
       <section className="bg-lake shadow-float relative overflow-hidden rounded-3xl px-6 pt-8 pb-7 text-primary-foreground">
@@ -36,44 +35,53 @@ function Index() {
         <h1 className="mt-2 text-4xl leading-[1.05] font-extrabold">
           Clean drinking water, at your door.
         </h1>
-        <p className="mt-3 max-w-[30ch] opacity-90">
-          Book a 20 litre jar in a minute. We bring it to you anywhere in Srinagar.
+        <p className="mt-3 max-w-[32ch] opacity-90">
+          20 litre jars at {formatRupees(JAR_PRICE_PAISE)} each, delivery included. Pay the driver by
+          cash or UPI.
         </p>
-        <div className="mt-6 flex items-end justify-between gap-4">
-          <div>
-            <p className="font-display text-5xl font-extrabold">{price}</p>
-            <p className="text-sm opacity-80">per 20 L jar, delivery included</p>
-          </div>
-          <Button
-            asChild
-            size="lg"
-            className="h-12 rounded-full bg-accent px-6 text-base font-semibold text-accent-foreground hover:bg-accent/90"
-          >
-            <Link to="/order">Book a jar</Link>
-          </Button>
-        </div>
       </section>
 
+      {user && role ? (
+        <section className="mt-6 rounded-2xl border border-border bg-card p-5">
+          <p className="text-sm">
+            You're signed in as <span className="font-medium break-all">{user.email}</span>.
+          </p>
+          <Button asChild className="mt-4 h-11 w-full rounded-full">
+            <Link to={ROLE_HOME[role]}>Open my dashboard</Link>
+          </Button>
+        </section>
+      ) : null}
+
       <section className="mt-8">
-        <h2 className="text-xl font-bold">How it works</h2>
-        <ol className="mt-4 flex flex-col gap-3">
-          {steps.map((s, i) => (
-            <li
-              key={s.title}
-              className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 rounded-2xl border border-border bg-card p-4"
-            >
-              <span className="flex size-11 items-center justify-center rounded-xl bg-secondary text-primary">
-                <s.icon className="size-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="font-display font-semibold">
-                  {i + 1}. {s.title}
-                </p>
-                <p className="text-sm text-muted-foreground">{s.text}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <h2 className="text-xl font-bold">Choose your login</h2>
+        <ul className="mt-4 flex flex-col gap-3">
+          {LOGINS.map((r) => {
+            const info = LOGIN_INFO[r];
+            return (
+              <li key={r}>
+                <Link
+                  to={LOGIN_PATH[r]}
+                  className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-2xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-primary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden"
+                >
+                  <span
+                    className={
+                      r === "customer"
+                        ? "flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground"
+                        : "flex size-12 items-center justify-center rounded-xl bg-secondary text-primary"
+                    }
+                  >
+                    <info.icon className="size-6" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-display text-lg font-semibold">{info.title}</span>
+                    <span className="block text-sm text-muted-foreground">{info.text}</span>
+                  </span>
+                  <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
       <p className="mt-8 text-center text-sm text-muted-foreground">
