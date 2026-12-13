@@ -32,7 +32,11 @@ use the editor.
 ## Project rules
 - Price, quantity limit and delivery-area bounds live only in `src/lib/pricing.ts` and `src/lib/srinagar.ts`; the DB lat/lng CHECKs on `orders` mirror the bounds. Why: one source for business values.
 - Orders are inserted only by the `placeOrder` server function (service client after `requireSupabaseAuth`); `authenticated` has SELECT only on `orders`. Why: customers must never set price or status.
-- Order status changes and driver management go through SECURITY DEFINER SQL functions (`take_orders`, `mark_delivered`, `cancel_order`, `add_driver`, `remove_driver`) called with `supabase.rpc`. Why: role checks stay in the database.
-- Roles are granted by `claim_roles()` on sign-in: first account becomes `admin` (owner), emails in `driver_emails` become `driver`. Read them through `useAuth` (`src/hooks/use-auth.ts`).
+- Order status changes and driver management go through SECURITY DEFINER SQL functions (`assign_order`, `admin_cancel_order`, `mark_delivered`, `cancel_order`, `add_driver`, `remove_driver`) called with `supabase.rpc`. Why: role checks stay in the database.
+- Existing admin grants are preserved; `claim_roles()` grants only approved driver roles. Read verified accounts through `useAuth`; `requireArea` guards each protected content route before loaders. Why: no public admin bootstrap or cross-role pages.
 - Driver navigation uses Google Maps directions links built in `src/lib/route.ts`; there is no in-app map or maps key.
 - Signed-in pages live under `src/routes/_authenticated/` and render inside `AppShell`; public pages wrap themselves in `AppShell`.
+
+- Shared login screens use existing OAuth and redirect by the database role, never by the selected entry point. Why: selecting Admin cannot grant admin access.
+- Saved addresses use owner-scoped RLS and initial query loaders; booking reuses their coordinates. Why: address privacy and consistent delivery validation.
+- Order insertion triggers nearest-stop driver assignment in the database, with manual admin override. Why: assignment must not depend on a browser remaining open.

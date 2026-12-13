@@ -12,14 +12,17 @@ export interface AuthState {
 
 export const authQueryOptions = queryOptions({
   queryKey: ["auth"],
-  staleTime: 5 * 60_000,
+  staleTime: 0,
   queryFn: async (): Promise<AuthState> => {
-    const { data } = await supabase.auth.getSession();
-    const user = data.session?.user;
+    const { data, error } = await supabase.auth.getUser();
+    if (error) return { user: null, roles: [] };
+    const user = data.user;
     if (!user) return { user: null, roles: [] };
     // Grants the owner role to the first account and the driver role to approved emails.
-    await supabase.rpc("claim_roles");
-    const { data: rows } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+    const { error: claimError } = await supabase.rpc("claim_roles");
+    if (claimError) throw claimError;
+    const { data: rows, error: rolesError } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+    if (rolesError) throw rolesError;
     return {
       user: { id: user.id, email: user.email ?? "" },
       roles: (rows ?? []).map((r) => r.role),

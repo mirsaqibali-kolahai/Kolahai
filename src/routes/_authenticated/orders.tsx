@@ -5,6 +5,7 @@ import { OrderCard } from "@/components/order-card";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { requireArea } from "@/lib/role-guard";
 import { myOrdersQuery } from "@/lib/order-queries";
 
 export const Route = createFileRoute("/_authenticated/orders")({
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/_authenticated/orders")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  beforeLoad: ({ context }) => requireArea(context.queryClient, context.userId, "customer"),
   loader: ({ context }) => context.queryClient.ensureQueryData(myOrdersQuery(context.userId)),
   component: OrdersPage,
   errorComponent: RouteError,

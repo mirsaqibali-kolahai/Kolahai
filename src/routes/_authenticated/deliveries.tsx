@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { OrderCard } from "@/components/order-card";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/use-auth";
+import { requireArea } from "@/lib/role-guard";
 import { supabase } from "@/integrations/supabase/client";
 import { getCurrentPosition } from "@/lib/geo";
 import { deliveryOrdersQuery } from "@/lib/order-queries";
@@ -31,6 +31,7 @@ export const Route = createFileRoute("/_authenticated/deliveries")({
       { name: "robots", content: "noindex" },
     ],
   }),
+  beforeLoad: ({ context }) => requireArea(context.queryClient, context.userId, "driver"),
   loader: ({ context }) => context.queryClient.ensureQueryData(deliveryOrdersQuery(context.userId)),
   component: DeliveriesPage,
   errorComponent: RouteError,
@@ -42,19 +43,16 @@ const CITY_CENTRE: Point = { lat: 34.0722, lng: 74.8096 };
 
 function DeliveriesPage() {
   const { userId } = Route.useRouteContext();
-  const { user, isLoading, canDeliver } = useAuth();
   const { data: orders, refetch, isFetching } = useSuspenseQuery(deliveryOrdersQuery(userId));
   const queryClient = useQueryClient();
   const [here, setHere] = useState<Point | null>(null);
 
   useEffect(() => {
-    if (!canDeliver) return;
     getCurrentPosition()
       .then(setHere)
       .catch(() => setHere(null));
-  }, [canDeliver]);
+  }, []);
 
-  const waiting = orders.filter((o) => o.status === "placed");
   const route = useMemo(
     () =>
       planRoute(
@@ -68,45 +66,19 @@ function DeliveriesPage() {
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["orders"] });
 
-  const take = useMutation({
-    mutationFn: async (ids: string[] | null) => {
-      const { data, error } = await supabase.rpc("take_orders", ids ? { _ids: ids } : {});
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: async (count) => {
-      await refresh();
-      if (count > 0) toast.success(`${count} order${count > 1 ? "s" : ""} added to your route.`);
-      else toast.error("Another driver already took that.");
-    },
-    onError: () => toast.error("Couldn't take the order. Please try again."),
-  });
-
   const deliver = useMutation({
     mutationFn: async (id: string) => {
       const { data, error } = await supabase.rpc("mark_delivered", { _id: id });
       if (error) throw error;
       return data;
     },
-    onSuccess: async () => {
+    onSuccess: async (done) => {
       await refresh();
-      toast.success("Marked as delivered.");
+      if (done) toast.success("Marked as delivered.");
+      else toast.error("This order is no longer assigned to you.");
     },
     onError: () => toast.error("Couldn't update the order. Please try again."),
   });
-
-  if (isLoading) return null;
-  if (!canDeliver) {
-    return (
-      <div className="pt-10 text-center">
-        <h1 className="text-2xl font-bold">Drivers only</h1>
-        <p className="mt-2 text-muted-foreground">
-          Ask the owner to add <span className="font-medium text-foreground">{user?.email}</span> as a
-          driver, then sign in again.
-        </p>
-      </div>
-    );
-  }
 
   return (
     <div className="pt-2">
@@ -122,7 +94,7 @@ function DeliveriesPage() {
         <h2 className="text-lg font-semibold">My route ({route.length})</h2>
         {route.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">
-            No stops yet. Take waiting orders below to build your route.
+            No deliveries assigned to you yet.
           </p>
         ) : (
           <>
@@ -188,29 +160,6 @@ function DeliveriesPage() {
         )}
       </section>
 
-      <section className="mt-8">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-          <h2 className="truncate text-lg font-semibold">Waiting for a driver ({waiting.length})</h2>
-          {waiting.length > 1 ? (
-            <Button size="sm" disabled={take.isPending} onClick={() => take.mutate(null)}>
-              Take all
-            </Button>
-          ) : null}
-        </div>
-        {waiting.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">No new orders right now.</p>
-        ) : (
-          <div className="mt-3 flex flex-col gap-3">
-            {waiting.map((o) => (
-              <OrderCard key={o.id} order={o} showCustomer>
-                <Button size="sm" disabled={take.isPending} onClick={() => take.mutate([o.id])}>
-                  Take this order
-                </Button>
-              </OrderCard>
-            ))}
-          </div>
-        )}
-      </section>
     </div>
   );
 }

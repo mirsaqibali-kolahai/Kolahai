@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { LocateFixed, Minus, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -8,6 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { requireArea } from "@/lib/role-guard";
+import { myAddressesQuery } from "@/lib/address-queries";
+import { RouteError, RouteNotFound } from "@/components/route-states";
 import { getCurrentPosition } from "@/lib/geo";
 import { orderInputSchema } from "@/lib/order-schema";
 import { placeOrder } from "@/lib/orders.functions";
@@ -26,10 +29,16 @@ export const Route = createFileRoute("/_authenticated/order")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  beforeLoad: ({ context }) => requireArea(context.queryClient, context.userId, "customer"),
+  loader: ({ context }) => context.queryClient.ensureQueryData(myAddressesQuery(context.userId)),
   component: OrderPage,
+  errorComponent: RouteError,
+  notFoundComponent: RouteNotFound,
 });
 
 function OrderPage() {
+  const { userId } = Route.useRouteContext();
+  const { data: addresses } = useSuspenseQuery(myAddressesQuery(userId));
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const place = useServerFn(placeOrder);
@@ -143,6 +152,21 @@ function OrderPage() {
         </div>
       </div>
 
+      {addresses.length > 0 ? (
+        <div>
+          <Label htmlFor="saved-address">Saved address</Label>
+          <select id="saved-address" defaultValue="" className="mt-1.5 h-11 w-full rounded-md border border-input bg-background px-3 text-sm" onChange={(e) => {
+            const selected = addresses.find((a) => a.id === e.target.value);
+            if (!selected) return;
+            setAddress(selected.address);
+            setLandmark(selected.landmark);
+            setLocation({ lat: selected.lat, lng: selected.lng });
+          }}>
+            <option value="">Choose an address</option>
+            {addresses.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+          </select>
+        </div>
+      ) : null}
       <div>
         <Label htmlFor="name">Your name</Label>
         <Input id="name" className="mt-1.5 h-11" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />

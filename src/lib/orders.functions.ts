@@ -10,6 +10,10 @@ export const placeOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => orderInputSchema.parse(d))
   .handler(async ({ data, context }): Promise<PlaceOrderResult> => {
+    const { data: roles, error: rolesError } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
+    if (rolesError || (roles ?? []).some((r) => r.role === "admin" || r.role === "driver")) {
+      return { ok: false, error: "Only customer accounts can place orders." };
+    }
     if (!isInSrinagar(data.lat, data.lng)) {
       return { ok: false, error: "Sorry, we only deliver inside Srinagar." };
     }

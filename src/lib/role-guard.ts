@@ -8,10 +8,8 @@ import { redirectFor, type Role } from "./roles";
  * the page belongs to another role. The database enforces the same rules on the data itself.
  */
 export async function requireArea(queryClient: QueryClient, userId: string, area: Role) {
-  let auth = await queryClient.ensureQueryData(authQueryOptions);
-  if (auth.user?.id !== userId) {
-    auth = await queryClient.fetchQuery({ ...authQueryOptions, staleTime: 0 });
-  }
+  const auth = await queryClient.fetchQuery({ ...authQueryOptions, staleTime: 0 });
+  if (auth.user?.id !== userId) throw redirect({ to: "/auth" });
   const to = redirectFor(auth.roles, area);
   if (to) throw redirect({ to });
 }
