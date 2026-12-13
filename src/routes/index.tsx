@@ -25,19 +25,20 @@ export const Route = createFileRoute("/")({
 });
 
 const LOGINS = ["customer", "driver", "admin"] as const;
+const LOGIN_SUBTITLE = { customer: "Book jars & track orders", driver: "Your assigned deliveries", admin: "Manage your business" } as const;
 
 function Index() {
   const { user, role } = useAuth();
   return (
     <AppShell>
-      <section className="bg-lake shadow-float relative overflow-hidden rounded-3xl px-6 pt-8 pb-7 text-primary-foreground">
+      <section className="bg-lake shadow-float relative overflow-hidden rounded-2xl px-5 py-5 text-primary-foreground">
         <p className="text-sm font-medium opacity-80">Srinagar, Kashmir</p>
-        <h1 className="mt-2 text-4xl leading-[1.05] font-extrabold">
-          Clean drinking water, at your door.
+        <h1 className="mt-2 text-3xl leading-tight font-extrabold">
+          Kolahai water delivery
         </h1>
         <p className="mt-3 max-w-[32ch] opacity-90">
-          20 litre jars at {formatRupees(JAR_PRICE_PAISE)} each, delivery included. Pay the driver by
-          cash or UPI.
+          20 litre jars · {formatRupees(JAR_PRICE_PAISE)} each.
+          Delivered in Srinagar. Pay at your door.
         </p>
       </section>
 
@@ -52,7 +53,7 @@ function Index() {
         </section>
       ) : null}
 
-      <section className="mt-8">
+      <section className="mt-6">
         <h2 className="text-xl font-bold">Choose your login</h2>
         <ul className="mt-4 flex flex-col gap-3">
           {LOGINS.map((r) => {
@@ -61,7 +62,7 @@ function Index() {
               <li key={r}>
                 <Link
                   to={LOGIN_PATH[r]}
-                  className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-2xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-primary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden"
+                  className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-lg border border-border bg-card p-3 shadow-xs transition-colors hover:border-primary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden"
                 >
                   <span
                     className={
@@ -74,7 +75,7 @@ function Index() {
                   </span>
                   <span className="min-w-0">
                     <span className="block font-display text-lg font-semibold">{info.title}</span>
-                    <span className="block text-sm text-muted-foreground">{info.text}</span>
+                    <span className="block text-sm text-muted-foreground">{LOGIN_SUBTITLE[r]}</span>
                   </span>
                   <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
                 </Link>

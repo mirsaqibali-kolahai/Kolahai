@@ -29,6 +29,20 @@
       "when": 1797154701116,
       "tag": "0003_auto_assign_nearest_driver",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797155159055,
+      "tag": "0004_lock_existing_admin_and_role_boundaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797155512144,
+      "tag": "0005_revoke_client_order_role_writes_fix_auto_override",
+      "breakpoints": true
     }
   ]
 }
