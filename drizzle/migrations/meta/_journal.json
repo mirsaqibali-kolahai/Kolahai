@@ -71,6 +71,13 @@
       "when": 1797157051659,
       "tag": "0009_restrict_client_delivery_table_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797239390323,
+      "tag": "0010_order_numbers_customer_profiles_quality_reports",
+      "breakpoints": true
     }
   ]
 }

@@ -147,27 +147,33 @@ export type Database = {
       }
       delivery_settings: {
         Row: {
+          customer_support_phone: string
           cutoff_time: string
           factory_lat: number | null
           factory_lng: number | null
           factory_name: string
+          fssai_license_number: string
           id: boolean
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          customer_support_phone?: string
           cutoff_time?: string
           factory_lat?: number | null
           factory_lng?: number | null
           factory_name?: string
+          fssai_license_number?: string
           id?: boolean
           updated_at?: string
         }
         Update: {
+          customer_support_phone?: string
           cutoff_time?: string
           factory_lat?: number | null
           factory_lng?: number | null
           factory_name?: string
+          fssai_license_number?: string
           id?: boolean
           updated_at?: string
         }
@@ -208,6 +214,7 @@ export type Database = {
           landmark: string
           lat: number
           lng: number
+          order_number: string
           paid_at: string | null
           phone: string
           quantity: number
@@ -231,6 +238,7 @@ export type Database = {
           landmark?: string
           lat: number
           lng: number
+          order_number?: string
           paid_at?: string | null
           phone: string
           quantity: number
@@ -253,6 +261,7 @@ export type Database = {
           landmark?: string
           lat?: number
           lng?: number
+          order_number?: string
           paid_at?: string | null
           phone?: string
           quantity?: number
@@ -273,6 +282,49 @@ export type Database = {
           },
         ]
       }
+      profiles: {
+        Row: {
+          address: string
+          business_name: string
+          contact_name: string
+          created_at: string
+          customer_name: string
+          customer_type: string | null
+          email: string
+          landmark: string
+          phone: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string
+          business_name?: string
+          contact_name?: string
+          created_at?: string
+          customer_name?: string
+          customer_type?: string | null
+          email?: string
+          landmark?: string
+          phone?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          address?: string
+          business_name?: string
+          contact_name?: string
+          created_at?: string
+          customer_name?: string
+          customer_type?: string | null
+          email?: string
+          landmark?: string
+          phone?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
@@ -289,6 +341,40 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
+        }
+        Relationships: []
+      }
+      water_quality_reports: {
+        Row: {
+          created_at: string
+          file_path: string
+          id: string
+          laboratory_name: string
+          original_filename: string
+          published: boolean
+          report_date: string
+          uploaded_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_path: string
+          id?: string
+          laboratory_name: string
+          original_filename: string
+          published?: boolean
+          report_date: string
+          uploaded_by: string
+        }
+        Update: {
+          created_at?: string
+          file_path?: string
+          id?: string
+          laboratory_name?: string
+          original_filename?: string
+          published?: boolean
+          report_date?: string
+          uploaded_by?: string
         }
         Relationships: []
       }
@@ -341,7 +427,12 @@ export type Database = {
         }[]
       }
       mark_delivered: { Args: { _id: string }; Returns: boolean }
+      publish_water_quality_report: { Args: { _id: string }; Returns: boolean }
       remove_driver: { Args: { _email: string }; Returns: undefined }
+      save_business_settings: {
+        Args: { _fssai: string; _phone: string }
+        Returns: undefined
+      }
       save_delivery_settings: {
         Args: { _cutoff: string; _lat: number; _lng: number; _name: string }
         Returns: undefined
