@@ -7,6 +7,7 @@
 - [x] Add mandatory residential/business onboarding and editable customer profiles
 - [x] Add an admin-managed water-quality PDF archive with only the latest report public
 - [x] Show admin-editable FSSAI 11024430000176 and support +919622953994 on the homepage
+- [x] Activate both approved driver logins with 128-jar capacities and verify route eligibility
 - [x] Test sign-in, permissions, simultaneous numbering, report downloads and mobile layouts
 - [ ] Owner to try a real registration email and a "Forgot password" email (needs a real inbox)
 - [ ] Owner to upload the real lab report PDF under Admin → Lab reports
