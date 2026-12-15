@@ -60,9 +60,9 @@ describe("daily order Excel export", () => {
     expect(exportFileName("2026-12-16")).toBe("Kolahai_Orders_16_December_2026.xlsx");
   });
   it("writes one row with the 14 requested columns", () => {
-    const row = exportRow({ order_number: "KB-000008", customer_name: "Saqib Ali", phone: "9622953994", address: "House 12, Rajbagh, Srinagar", landmark: "Masjid", quantity: 4, total_paise: 39600, status: "placed", delivery_date: "2026-12-16" }, "business");
+    const row = exportRow({ order_number: "KB-000008", customer_name: "Saqib Ali", phone: "9622953994", address: "House 12, Rajbagh, Srinagar", locality: "Rajbagh", pin_code: "190008", landmark: "Masjid", quantity: 4, total_paise: 39600, status: "placed", delivery_date: "2026-12-16" }, "business");
     expect(row).toHaveLength(EXPORT_HEADERS.length);
     expect(EXPORT_HEADERS).toHaveLength(14);
-    expect(row).toEqual(["KB-000008", "Saqib Ali", "9622953994", "House 12, Rajbagh, Srinagar, near Masjid", "", "", "Business", "20 L water jar", 4, 396, "Pay on delivery", "Scheduled", "16 December 2026", ""]);
+    expect(row).toEqual(["KB-000008", "Saqib Ali", "9622953994", "House 12, Rajbagh, Srinagar, near Masjid", "Rajbagh", "190008", "Business", "20 L water jar", 4, 396, "Pay on delivery", "Scheduled", "16 December 2026", ""]);
   });
 });

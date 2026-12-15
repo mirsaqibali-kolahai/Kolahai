@@ -34,3 +34,24 @@ describe("driver route", () => {
     expect(planRoute(start, [far, near, mid]).map((s) => s.id)).toEqual(["near", "mid", "far"]);
   });
 });
+
+import { orderInputSchema } from "@/lib/order-schema";
+import { formatFullAddress, isCompleteAddress } from "@/lib/address-schema";
+
+describe("delivery address on an order", () => {
+  const order = { customerName: "Saqib Ali", phone: "9622953994", address: "House 12, Residency Road", locality: "Rajbagh", pinCode: "190008", landmark: "", quantity: 1, lat: 34.07, lng: 74.82 };
+  it("requires the full address, locality and a 6-digit PIN code", () => {
+    expect(orderInputSchema.safeParse(order).success).toBe(true);
+    expect(orderInputSchema.safeParse({ ...order, address: "" }).success).toBe(false);
+    expect(orderInputSchema.safeParse({ ...order, locality: "" }).success).toBe(false);
+    expect(orderInputSchema.safeParse({ ...order, pinCode: "19000" }).success).toBe(false);
+    expect(orderInputSchema.safeParse({ ...order, pinCode: "" }).success).toBe(false);
+  });
+  it("reuses a saved address only when it has locality and PIN code", () => {
+    expect(isCompleteAddress({ address: "House 12, Residency Road", locality: "Rajbagh", pin_code: "190008" })).toBe(true);
+    expect(isCompleteAddress({ address: "House 12, Residency Road", locality: "", pin_code: "" })).toBe(false);
+  });
+  it("shows address, locality and PIN code together", () => {
+    expect(formatFullAddress({ address: "House 12, Residency Road", locality: "Rajbagh", pin_code: "190008" })).toBe("House 12, Residency Road, Rajbagh – 190008");
+  });
+});

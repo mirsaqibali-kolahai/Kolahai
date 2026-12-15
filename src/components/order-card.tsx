@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import type { Tables } from "@/integrations/supabase/types";
 import { formatRupees } from "@/lib/pricing";
 import { formatDeliveryDate } from "@/lib/delivery-planner";
+import { formatFullAddress } from "@/lib/address-schema";
 
 export type Order = Tables<"orders">;
 
@@ -54,7 +55,7 @@ export function OrderCard({
         <StatusBadge status={order.status} />
       </div>
       <p className="mt-3 text-sm">
-        {order.address}
+        {formatFullAddress(order)}
         {order.landmark ? <span className="text-muted-foreground"> · near {order.landmark}</span> : null}
       </p>
       {order.delivery_date ? <p className="mt-2 text-sm font-medium text-primary">Delivery: {formatDeliveryDate(order.delivery_date)}</p> : null}

@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { myAddressesQuery } from "@/lib/address-queries";
-import { addressInputSchema } from "@/lib/address-schema";
+import { addressInputSchema, formatFullAddress } from "@/lib/address-schema";
 import { getCurrentPosition } from "@/lib/geo";
 import { requireArea } from "@/lib/role-guard";
 import type { Point } from "@/lib/route";
@@ -43,6 +43,8 @@ function AddressesPage() {
   const [label, setLabel] = useState("");
   const [address, setAddress] = useState("");
   const [landmark, setLandmark] = useState("");
+  const [locality, setLocality] = useState("");
+  const [pinCode, setPinCode] = useState("");
   const [location, setLocation] = useState<Point | null>(null);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState("");
@@ -55,12 +57,14 @@ function AddressesPage() {
     setLabel("");
     setAddress("");
     setLandmark("");
+    setLocality("");
+    setPinCode("");
     setLocation(null);
     setError("");
   }
 
   const save = useMutation({
-    mutationFn: async (row: { label: string; address: string; landmark: string; lat: number; lng: number }) => {
+    mutationFn: async (row: { label: string; address: string; locality: string; pin_code: string; landmark: string; lat: number; lng: number }) => {
       const { error: e } = editingId
         ? await supabase.from("addresses").update(row).eq("id", editingId)
         : await supabase.from("addresses").insert(row);
@@ -100,7 +104,7 @@ function AddressesPage() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const parsed = addressInputSchema.safeParse({ label, address, landmark });
+    const parsed = addressInputSchema.safeParse({ label, address, locality, pinCode, landmark });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Check the address.");
       return;
@@ -111,7 +115,8 @@ function AddressesPage() {
     }
     if (outside) return;
     setError("");
-    save.mutate({ ...parsed.data, lat: location.lat, lng: location.lng });
+    const { pinCode: pin_code, ...rest } = parsed.data;
+    save.mutate({ ...rest, pin_code, lat: location.lat, lng: location.lng });
   }
 
   return (
@@ -131,9 +136,9 @@ function AddressesPage() {
               className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-2xl border border-border bg-card p-4"
             >
               <div className="min-w-0">
-                <p className="truncate font-display font-semibold">{a.label}</p>
+                <p className="truncate font-display font-semibold">{a.label}{a.is_default ? <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">Used for orders</span> : null}</p>
                 <p className="text-sm">
-                  {a.address}
+                  {formatFullAddress(a)}
                   {a.landmark ? <span className="text-muted-foreground"> · near {a.landmark}</span> : null}
                 </p>
               </div>
@@ -147,6 +152,8 @@ function AddressesPage() {
                     setLabel(a.label);
                     setAddress(a.address);
                     setLandmark(a.landmark);
+                    setLocality(a.locality);
+                    setPinCode(a.pin_code);
                     setLocation({ lat: a.lat, lng: a.lng });
                     setError("");
                   }}
@@ -176,7 +183,17 @@ function AddressesPage() {
         </div>
         <div>
           <Label htmlFor="addr-address">Address</Label>
-          <Textarea id="addr-address" className="mt-1.5" rows={2} placeholder="House, street, area" value={address} onChange={(e) => setAddress(e.target.value)} />
+          <Textarea id="addr-address" className="mt-1.5" rows={2} placeholder="House / shop number, street" value={address} onChange={(e) => setAddress(e.target.value)} />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="addr-locality">Locality / area</Label>
+            <Input id="addr-locality" className="mt-1.5 h-11" placeholder="e.g. Rajbagh" value={locality} onChange={(e) => setLocality(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="addr-pin">PIN code</Label>
+            <Input id="addr-pin" className="mt-1.5 h-11" inputMode="numeric" maxLength={6} placeholder="6 digits" value={pinCode} onChange={(e) => setPinCode(e.target.value.replace(/\D/g, ""))} />
+          </div>
         </div>
         <div>
           <Label htmlFor="addr-landmark">Landmark (optional)</Label>

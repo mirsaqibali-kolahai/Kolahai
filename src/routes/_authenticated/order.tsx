@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { LocateFixed, Minus, Plus } from "lucide-react";
+import { LocateFixed, MapPin, Minus, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { requireArea } from "@/lib/role-guard";
 import { myProfileQuery } from "@/lib/profile-queries";
 import { myAddressesQuery } from "@/lib/address-queries";
+import { formatFullAddress, isCompleteAddress } from "@/lib/address-schema";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { getCurrentPosition } from "@/lib/geo";
 import { orderInputSchema } from "@/lib/order-schema";
@@ -56,11 +57,30 @@ function OrderPage() {
   const [quantity, setQuantity] = useState(1);
   const [name, setName] = useState(profile.customer_type === "business" ? profile.business_name : profile.customer_name);
   const [phone, setPhone] = useState(profile.phone);
-  const [address, setAddress] = useState(profile.address);
-  const [landmark, setLandmark] = useState(profile.landmark);
-  const [location, setLocation] = useState<Point | null>(null);
+  // The default address is stored on the account, so it follows the customer to any device.
+  const saved = addresses.find((a) => a.is_default) ?? null;
+  const savedReady = saved !== null && isCompleteAddress(saved);
+  const [editing, setEditing] = useState(!savedReady);
+  const [addressId, setAddressId] = useState<string | null>(saved?.id ?? null);
+  const [address, setAddress] = useState(saved?.address ?? profile.address);
+  const [locality, setLocality] = useState(saved?.locality ?? "");
+  const [pinCode, setPinCode] = useState(saved?.pin_code ?? "");
+  const [landmark, setLandmark] = useState(saved?.landmark ?? profile.landmark);
+  const [location, setLocation] = useState<Point | null>(saved ? { lat: saved.lat, lng: saved.lng } : null);
   const [locating, setLocating] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  function applyAddress(a: (typeof addresses)[number]) {
+    setAddressId(a.id);
+    setAddress(a.address);
+    setLocality(a.locality);
+    setPinCode(a.pin_code);
+    setLandmark(a.landmark);
+    setLocation({ lat: a.lat, lng: a.lng });
+    setErrors({});
+  }
+
+  const clearError = (key: string) => setErrors((e) => (e[key] ? { ...e, [key]: "" } : e));
 
   const outside = location !== null && !isInSrinagar(location.lat, location.lng);
 
@@ -83,7 +103,7 @@ function OrderPage() {
         toast.error(result.error);
         return;
       }
-      await Promise.all([queryClient.invalidateQueries({ queryKey: ["orders"] }), queryClient.invalidateQueries({ queryKey: ["delivery-availability"] })]);
+      await Promise.all([queryClient.invalidateQueries({ queryKey: ["orders"] }), queryClient.invalidateQueries({ queryKey: ["delivery-availability"] }), queryClient.invalidateQueries({ queryKey: ["addresses"] }), queryClient.invalidateQueries({ queryKey: ["profile"] })]);
       toast.success(result.deliveryDate ? `Order ${result.orderNumber} confirmed for ${formatLongDeliveryDate(result.deliveryDate)}.` : `Order ${result.orderNumber} scheduled.`);
       await navigate({ to: "/orders" });
     },
@@ -105,6 +125,7 @@ function OrderPage() {
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!location) {
+      setEditing(true);
       setErrors({ location: "Share your delivery location so the driver can find you." });
       return;
     }
@@ -113,7 +134,10 @@ function OrderPage() {
       customerName: name,
       phone,
       address,
+      locality,
+      pinCode,
       landmark,
+      ...(addressId ? { addressId } : {}),
       quantity,
       lat: location.lat,
       lng: location.lng,
@@ -125,6 +149,7 @@ function OrderPage() {
         next[key] ??= issue.message;
       }
       setErrors(next);
+      if (next["address"] || next["locality"] || next["pinCode"]) setEditing(true);
       return;
     }
     setErrors({});
@@ -224,21 +249,6 @@ function OrderPage() {
         <p className="mt-1 text-xs text-muted-foreground">Daily cutoff {deliverySettings.cutoff_time.slice(0, 5)} · Srinagar time. You confirm the date before the order is placed.</p>
       </fieldset>
 
-      {addresses.length > 0 ? (
-        <div>
-          <Label htmlFor="saved-address">Saved address</Label>
-          <select id="saved-address" defaultValue="" className="mt-1.5 h-11 w-full rounded-md border border-input bg-background px-3 text-sm" onChange={(e) => {
-            const selected = addresses.find((a) => a.id === e.target.value);
-            if (!selected) return;
-            setAddress(selected.address);
-            setLandmark(selected.landmark);
-            setLocation({ lat: selected.lat, lng: selected.lng });
-          }}>
-            <option value="">Choose an address</option>
-            {addresses.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-          </select>
-        </div>
-      ) : null}
       <div>
         <Label htmlFor="name">Your name</Label>
         <Input id="name" className="mt-1.5 h-11" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
@@ -258,43 +268,70 @@ function OrderPage() {
         />
         {err("phone")}
       </div>
-      <div>
-        <Label htmlFor="address">Delivery address</Label>
-        <Textarea
-          id="address"
-          className="mt-1.5"
-          rows={2}
-          placeholder="House, street, area"
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          autoComplete="street-address"
-        />
-        {err("address")}
-      </div>
-      <div>
-        <Label htmlFor="landmark">Landmark (optional)</Label>
-        <Input id="landmark" className="mt-1.5 h-11" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
-      </div>
-
-      <div className="rounded-2xl border border-border bg-card p-4">
-        <p className="font-display font-semibold">Delivery location</p>
-        <p className="text-sm text-muted-foreground">
-          Stand where you want the jar delivered, then share your location. The driver follows it.
-        </p>
-        <Button type="button" variant="secondary" className="mt-3 h-11 w-full" onClick={locate} disabled={locating}>
-          <LocateFixed />
-          {locating ? "Finding you…" : location ? "Update my location" : "Use my current location"}
-        </Button>
-        {location && !outside ? (
-          <p className="mt-2 text-sm text-success">Location saved — you're inside our delivery area.</p>
-        ) : null}
-        {outside ? (
-          <p className="mt-2 text-sm text-destructive">
-            This location is outside Srinagar. We only deliver inside Srinagar.
+      {!editing ? (
+        <section aria-label="Delivery address" className="rounded-2xl border border-border bg-card p-4">
+          <p className="flex items-center gap-2 font-display font-semibold"><MapPin className="size-4 text-primary" />Delivering to</p>
+          <p data-testid="saved-address" className="mt-2 text-sm">
+            {formatFullAddress({ address, locality, pin_code: pinCode })}
+            {landmark ? <span className="text-muted-foreground"> · near {landmark}</span> : null}
           </p>
-        ) : null}
-        {err("location")}
-      </div>
+          <p className="mt-1 text-xs text-muted-foreground">Your saved delivery location is used for the driver.</p>
+          <Button type="button" variant="outline" className="mt-3 h-11 w-full" onClick={() => setEditing(true)}>Change Delivery Address</Button>
+        </section>
+      ) : (
+        <fieldset className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4">
+          <legend className="px-1 font-display font-semibold">Delivery address</legend>
+          <p className="text-sm text-muted-foreground">
+            {savedReady ? "Changes are saved as your delivery address for future orders." : "Enter this once — we save it to your account for every future order."}
+          </p>
+          {addresses.length > 1 ? (
+            <div>
+              <Label htmlFor="saved-address">Use another saved address</Label>
+              <select id="saved-address" value={addressId ?? ""} className="mt-1.5 h-11 w-full rounded-md border border-input bg-background px-3 text-sm" onChange={(e) => {
+                const selected = addresses.find((a) => a.id === e.target.value);
+                if (selected) applyAddress(selected);
+              }}>
+                {addresses.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+              </select>
+            </div>
+          ) : null}
+          <div>
+            <Label htmlFor="address">Full delivery address</Label>
+            <Textarea id="address" className="mt-1.5" rows={2} placeholder="House / shop number, street" value={address} onChange={(e) => { setAddress(e.target.value); clearError("address"); }} autoComplete="street-address" />
+            {err("address")}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="locality">Locality / area</Label>
+              <Input id="locality" className="mt-1.5 h-11" placeholder="e.g. Rajbagh" value={locality} onChange={(e) => { setLocality(e.target.value); clearError("locality"); }} autoComplete="address-level2" />
+              {err("locality")}
+            </div>
+            <div>
+              <Label htmlFor="pin-code">PIN code</Label>
+              <Input id="pin-code" className="mt-1.5 h-11" inputMode="numeric" maxLength={6} placeholder="6 digits" value={pinCode} onChange={(e) => { setPinCode(e.target.value.replace(/\D/g, "")); clearError("pinCode"); }} autoComplete="postal-code" />
+              {err("pinCode")}
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="landmark">Landmark (optional)</Label>
+            <Input id="landmark" className="mt-1.5 h-11" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
+          </div>
+          <div>
+            <p className="text-sm font-medium">Exact delivery location</p>
+            <p className="text-sm text-muted-foreground">Stand where you want the jar delivered, then share your location. The driver follows it.</p>
+            <Button type="button" variant="secondary" className="mt-3 h-11 w-full" onClick={locate} disabled={locating}>
+              <LocateFixed />
+              {locating ? "Finding you…" : location ? "Update my location" : "Use my current location"}
+            </Button>
+            {location && !outside ? <p className="mt-2 text-sm text-success">Location saved — you're inside our delivery area.</p> : null}
+            {outside ? <p className="mt-2 text-sm text-destructive">This location is outside Srinagar. We only deliver inside Srinagar.</p> : null}
+            {err("location")}
+          </div>
+          {savedReady && saved ? (
+            <Button type="button" variant="ghost" className="h-10 self-start" onClick={() => { applyAddress(saved); setEditing(false); }}>Keep my saved address</Button>
+          ) : null}
+        </fieldset>
+      )}
 
       <div className="rounded-2xl bg-secondary p-4">
         <div className="flex items-baseline justify-between">
@@ -322,6 +359,13 @@ function OrderPage() {
                     : `${review.input.quantity} × 20 L jar · ${formatRupees(review.input.quantity * JAR_PRICE_PAISE)}, paid to the driver at your door.`}
                 </AlertDialogDescription>
               </AlertDialogHeader>
+              <div className="rounded-xl border border-border p-4">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Delivery address</p>
+                <p data-testid="confirm-address" className="mt-1 text-sm font-medium">
+                  {formatFullAddress({ address: review.input.address, locality: review.input.locality, pin_code: review.input.pinCode })}
+                  {review.input.landmark ? ` · near ${review.input.landmark}` : ""}
+                </p>
+              </div>
               <div className="rounded-xl bg-secondary p-4">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Delivery date</p>
                 <p data-testid="confirm-date" className="font-display text-xl font-bold text-primary">{formatLongDeliveryDate(review.date)}</p>

@@ -7,8 +7,9 @@ export const myAddressesQuery = (userId: string) =>
     queryFn: async () => {
       const { data, error } = await supabase
         .from("addresses")
-        .select("id, label, address, landmark, lat, lng")
+        .select("id, label, address, locality, pin_code, landmark, lat, lng, is_default")
         .eq("user_id", userId)
+        .order("is_default", { ascending: false })
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;

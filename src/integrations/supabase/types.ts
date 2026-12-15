@@ -19,10 +19,13 @@ export type Database = {
           address: string
           created_at: string
           id: string
+          is_default: boolean
           label: string
           landmark: string
           lat: number
           lng: number
+          locality: string
+          pin_code: string
           user_id: string
         }
         ComputedFields: never
@@ -30,20 +33,26 @@ export type Database = {
           address: string
           created_at?: string
           id?: string
+          is_default?: boolean
           label: string
           landmark?: string
           lat: number
           lng: number
+          locality?: string
+          pin_code?: string
           user_id?: string
         }
         Update: {
           address?: string
           created_at?: string
           id?: string
+          is_default?: boolean
           label?: string
           landmark?: string
           lat?: number
           lng?: number
+          locality?: string
+          pin_code?: string
           user_id?: string
         }
         Relationships: []
@@ -465,6 +474,19 @@ export type Database = {
       save_business_settings: {
         Args: { _fssai: string; _phone: string }
         Returns: undefined
+      }
+      save_default_address: {
+        Args: {
+          _address: string
+          _id: string
+          _label: string
+          _landmark: string
+          _lat: number
+          _lng: number
+          _locality: string
+          _pin_code: string
+        }
+        Returns: string
       }
       save_delivery_settings: {
         Args: { _cutoff: string; _lat: number; _lng: number; _name: string }

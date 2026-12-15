@@ -1,6 +1,6 @@
 import type { Tables } from "@/integrations/supabase/types";
 
-type ExportOrder = Pick<Tables<"orders">, "order_number" | "customer_name" | "phone" | "address" | "landmark" | "quantity" | "total_paise" | "status" | "delivery_date">;
+type ExportOrder = Pick<Tables<"orders">, "order_number" | "customer_name" | "phone" | "address" | "locality" | "pin_code" | "landmark" | "quantity" | "total_paise" | "status" | "delivery_date">;
 
 export const EXPORT_HEADERS = [
   "Order Number", "Customer Name", "Customer Contact Number", "Complete Delivery Address", "Locality / Area", "PIN Code",
@@ -21,15 +21,15 @@ export function exportFileName(date: string): string {
   return `Kolahai_Orders_${longDate(date).replaceAll(" ", "_")}.xlsx`;
 }
 
-/** One spreadsheet row per order. Locality, PIN code and instructions are not collected, so those cells stay blank. */
+/** One spreadsheet row per order, from the address saved on the order itself. Delivery instructions are not collected, so that cell stays blank. */
 export function exportRow(order: ExportOrder, customerType: string | null): (string | number)[] {
   return [
     order.order_number,
     order.customer_name,
     order.phone,
     order.landmark ? `${order.address}, near ${order.landmark}` : order.address,
-    "",
-    "",
+    order.locality,
+    order.pin_code,
     TYPE_LABEL[customerType ?? ""] ?? "",
     "20 L water jar",
     order.quantity,

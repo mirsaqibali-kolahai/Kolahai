@@ -17,7 +17,7 @@ async function buildWorkbook(date: string): Promise<{ blob: Blob; count: number 
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from("orders")
-      .select("order_number,customer_id,customer_name,phone,address,landmark,quantity,total_paise,status,delivery_date")
+      .select("order_number,customer_id,customer_name,phone,address,locality,pin_code,landmark,quantity,total_paise,status,delivery_date")
       .eq("delivery_date", date)
       .neq("status", "cancelled")
       .order("order_number")

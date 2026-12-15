@@ -120,6 +120,13 @@
       "when": 1797330445807,
       "tag": "0016_mark_unused_order_detail_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797335622093,
+      "tag": "0017_default_delivery_address_with_locality_and_pin",
+      "breakpoints": true
     }
   ]
 }

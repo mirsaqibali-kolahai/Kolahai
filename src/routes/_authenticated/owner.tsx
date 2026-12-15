@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2, RefreshCw } from "lucide-react";
+import { Navigation, Trash2, RefreshCw } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { formatFullAddress } from "@/lib/address-schema";
+import { stopNavigationUrl } from "@/lib/route";
 import { OrderCard, type Order } from "@/components/order-card";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
@@ -115,7 +117,7 @@ function OwnerDashboard() {
         <ul className="mt-3 flex flex-col gap-2">{drivers.map((d) => <li key={d.email} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border bg-card px-4 py-2"><div className="min-w-0"><p className="truncate text-sm">{d.email}</p><p className="text-xs text-muted-foreground">{d.userId ? "Ready for deliveries" : "Waiting for first sign-in"}</p></div><Button variant="ghost" size="icon" aria-label={`Remove ${d.email}`} disabled={remove.isPending} onClick={() => remove.mutate(d.email)}><Trash2 /></Button></li>)}</ul>
         {drivers.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Add a driver to start assigning deliveries.</p> : null}
       </section> : null}
-      {view === "customers" ? <section className="mt-5"><h2 className="text-lg font-semibold">Customers with orders</h2><p className="text-sm text-muted-foreground">From the latest 100 orders.</p><ul className="mt-3 space-y-3">{customers.map((o) => <li key={o.customer_id} className="rounded-lg border border-border bg-card p-4"><p className="font-semibold">{o.customer_name}</p><a className="text-sm text-primary" href={`tel:+91${o.phone}`}>{o.phone}</a><p className="text-sm text-muted-foreground">{o.address}</p><p className="mt-2 text-sm">{list.filter((r) => r.customer_id === o.customer_id).length} orders</p></li>)}</ul></section> : null}
+      {view === "customers" ? <section className="mt-5"><h2 className="text-lg font-semibold">Customers with orders</h2><p className="text-sm text-muted-foreground">From the latest 100 orders.</p><ul className="mt-3 space-y-3">{customers.map((o) => <li key={o.customer_id} className="rounded-lg border border-border bg-card p-4"><p className="font-semibold">{o.customer_name}</p><a className="text-sm text-primary" href={`tel:+91${o.phone}`}>{o.phone}</a><p className="text-sm text-muted-foreground">{formatFullAddress(o)}</p><p className="mt-2 text-sm">{list.filter((r) => r.customer_id === o.customer_id).length} orders</p></li>)}</ul></section> : null}
     </div>
   );
 }
@@ -137,6 +139,7 @@ function AdminOrder({ order, drivers, refresh }: { order: Order; drivers: Driver
   const open = order.status === "placed" || order.status === "out_for_delivery";
   return <OrderCard order={order} showCustomer>
     <p className="w-full text-xs text-muted-foreground">Driver: {drivers.find((d) => d.userId === order.driver_id)?.email ?? (order.driver_id ? "Previously assigned account" : "Waiting for an available driver")}</p>
+    <Button asChild size="sm" variant="outline"><a href={stopNavigationUrl(order)} target="_blank" rel="noreferrer"><Navigation />Open location in Maps</a></Button>
     {open ? <>
       {!order.delivery_date ? <><select aria-label={`Assign driver for ${order.customer_name}`} value={driver} onChange={(e) => setDriver(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm"><option value="">Return to waiting</option>{drivers.filter((d) => d.userId).map((d) => <option key={d.email} value={d.userId ?? ""}>{d.email}</option>)}</select>
       <Button size="sm" disabled={action.isPending} onClick={() => action.mutate("assign")}>Assign driver</Button></> : <p className="w-full text-xs text-muted-foreground">{order.route_id ? `Saved route · Stop ${order.stop_sequence}` : "Queued for daily route preparation"}</p>}

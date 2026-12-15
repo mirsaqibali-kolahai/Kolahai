@@ -16,7 +16,7 @@ export const placeOrder = createServerFn({ method: "POST" })
     if (rolesError || (roles ?? []).some((r) => r.role === "admin" || r.role === "driver")) {
       return { ok: false, error: "Only customer accounts can place orders." };
     }
-    const { data: profile, error: profileError } = await context.supabase.from("profiles").select("customer_type").eq("user_id", context.userId).single();
+    const { data: profile, error: profileError } = await context.supabase.from("profiles").select("customer_type,address,landmark").eq("user_id", context.userId).single();
     if (profileError || !profile?.customer_type) return { ok: false, error: "Complete your customer profile before placing an order." };
     if (!isInSrinagar(data.lat, data.lng)) {
       return { ok: false, error: "Sorry, we only deliver inside Srinagar." };
@@ -30,6 +30,8 @@ export const placeOrder = createServerFn({ method: "POST" })
         customer_name: data.customerName,
         phone: data.phone,
         address: data.address,
+        locality: data.locality,
+        pin_code: data.pinCode,
         landmark: data.landmark,
         lat: data.lat,
         lng: data.lng,
@@ -47,6 +49,23 @@ export const placeOrder = createServerFn({ method: "POST" })
     if (error || !row) {
       console.error("placeOrder failed", error);
       return { ok: false, error: "We couldn't save your order. Please try again." };
+    }
+    // The order above keeps its own copy; this only updates what the next order starts from.
+    const { error: addressError } = await context.supabase.rpc("save_default_address", {
+      // The database accepts no id (a first address) although the generated type marks it required.
+      _id: data.addressId ?? (null as unknown as string),
+      _label: profile.customer_type === "business" ? "Business" : "Home",
+      _address: data.address,
+      _locality: data.locality,
+      _pin_code: data.pinCode,
+      _landmark: data.landmark,
+      _lat: data.lat,
+      _lng: data.lng,
+    });
+    if (addressError) console.error("Saving the default delivery address failed", addressError);
+    if (profile.address !== data.address || profile.landmark !== data.landmark) {
+      const { error: profileUpdateError } = await context.supabase.from("profiles").update({ address: data.address, landmark: data.landmark }).eq("user_id", context.userId);
+      if (profileUpdateError) console.error("Updating the profile address failed", profileUpdateError);
     }
     return { ok: true, orderId: row.id, orderNumber: row.order_number, deliveryDate: row.delivery_date };
   });
