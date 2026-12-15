@@ -36,6 +36,7 @@ use the editor.
 - Existing admin grants are preserved; `claim_roles()` grants only approved driver roles. Read verified accounts through `useAuth`; `requireArea` guards each protected content route before loaders. Why: no public admin bootstrap or cross-role pages.
 - Driver navigation uses Google Maps directions links built in `src/lib/route.ts`; there is no in-app map or maps key.
 - Signed-in pages live under `src/routes/_authenticated/` and render inside `AppShell`; public pages wrap themselves in `AppShell`, except the homepage, which is a compact app-first ordering screen using `SiteHeader`/`SiteFooter` from `src/components/site-chrome.tsx`. Driver and admin login links appear only on `/staff`, never on the homepage body.
+- The homepage's `beforeLoad` sends a signed-in customer to their own dashboard using the same `authQueryOptions` read as `useAuth`; visitors and signed-in staff still get the storefront. Why: returning customers open on their dashboard, and the session only exists in the browser, so the check is a client-side redirect rather than a server gate.
 
 - Shared login screens use existing OAuth and redirect by the database role, never by the selected entry point. Why: selecting Admin cannot grant admin access.
 - Saved addresses use owner-scoped RLS and initial query loaders; booking reuses their coordinates. Why: address privacy and consistent delivery validation.

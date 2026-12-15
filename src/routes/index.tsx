@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowRight, Droplets, FlaskConical } from "lucide-react";
 import heroImage from "@/assets/hero-water-jar-doorstep.jpg";
@@ -7,8 +7,11 @@ import { RouteError, RouteNotFound } from "@/components/route-states";
 import { FacilitySection } from "@/components/facility-section";
 import { SiteFooter, SiteHeader, useOrderTarget } from "@/components/site-chrome";
 import { Button } from "@/components/ui/button";
+import { authQueryOptions } from "@/hooks/use-auth";
 import { JAR_PRICE_PAISE, formatRupees } from "@/lib/pricing";
 import { publicBusinessSettingsQuery } from "@/lib/public-content-queries";
+import { primaryRole } from "@/lib/roles";
+import { supabase } from "@/integrations/supabase/client";
 
 const title = "Kolahai — Water, delivered.";
 const description = `20 litre water jars for ${formatRupees(JAR_PRICE_PAISE)} per jar, delivered to your doorstep in Srinagar. Pay at your door.`;
@@ -24,6 +27,16 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  // The session lives in the browser, so only a client load can see it: a signed-in customer
+  // skips the storefront and opens on their own dashboard. Staff keep the homepage.
+  beforeLoad: async ({ context }) => {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return;
+    const auth = await context.queryClient.fetchQuery({ ...authQueryOptions, staleTime: 0 });
+    if (auth.user && primaryRole(auth.roles) === "customer") {
+      throw redirect({ to: "/dashboard" });
+    }
+  },
   loader: ({ context }) => {
     void context.queryClient.ensureQueryData(publicBusinessSettingsQuery);
   },
