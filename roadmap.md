@@ -10,5 +10,6 @@
 - [x] Activate both approved driver logins with 128-jar capacities and verify route eligibility
 - [x] Test sign-in, permissions, simultaneous numbering, report downloads and mobile layouts
 - [x] Redesign the homepage as a premium storefront, move staff logins to /staff, and change the jar price to ₹99
+- [x] Refine the homepage into a compact app-first ordering screen and verify navigation at mobile, tablet and desktop sizes
 - [ ] Owner to try a real registration email and a "Forgot password" email (needs a real inbox)
 - [ ] Owner to upload the real lab report PDF under Admin → Lab reports

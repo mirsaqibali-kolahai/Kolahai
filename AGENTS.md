@@ -35,7 +35,7 @@ use the editor.
 - Order status changes and driver management go through SECURITY DEFINER SQL functions (`assign_order`, `admin_cancel_order`, `mark_delivered`, `cancel_order`, `add_driver`, `remove_driver`) called with `supabase.rpc`. Why: role checks stay in the database.
 - Existing admin grants are preserved; `claim_roles()` grants only approved driver roles. Read verified accounts through `useAuth`; `requireArea` guards each protected content route before loaders. Why: no public admin bootstrap or cross-role pages.
 - Driver navigation uses Google Maps directions links built in `src/lib/route.ts`; there is no in-app map or maps key.
-- Signed-in pages live under `src/routes/_authenticated/` and render inside `AppShell`; public pages wrap themselves in `AppShell`, except the homepage, which is a full-width storefront using `SiteHeader`/`SiteFooter` from `src/components/site-chrome.tsx`. Driver and admin login links appear only on `/staff`, never on the homepage body.
+- Signed-in pages live under `src/routes/_authenticated/` and render inside `AppShell`; public pages wrap themselves in `AppShell`, except the homepage, which is a compact app-first ordering screen using `SiteHeader`/`SiteFooter` from `src/components/site-chrome.tsx`. Driver and admin login links appear only on `/staff`, never on the homepage body.
 
 - Shared login screens use existing OAuth and redirect by the database role, never by the selected entry point. Why: selecting Admin cannot grant admin access.
 - Saved addresses use owner-scoped RLS and initial query loaders; booking reuses their coordinates. Why: address privacy and consistent delivery validation.

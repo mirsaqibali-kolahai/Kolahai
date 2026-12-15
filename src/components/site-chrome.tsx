@@ -1,25 +1,24 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { FlaskConical, MapPin, Phone } from "lucide-react";
+import { LogOut, Phone } from "lucide-react";
 import { JarMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { ROLE_HOME } from "@/lib/roles";
 
-/** Where the main "order" button leads: sign-in for visitors, booking for customers, own area for staff. */
+/** Where the main order action leads: sign-in for visitors, booking for customers, own area for staff. */
 export function useOrderTarget() {
   const { role } = useAuth();
-  if (role === "customer") return { to: "/order", label: "Order Water Now" } as const;
+  if (role === "customer") return { to: "/order", label: "Order Now" } as const;
   if (role) return { to: ROLE_HOME[role], label: "Open my dashboard" } as const;
-  return { to: "/auth", label: "Order Water Now" } as const;
+  return { to: "/auth", label: "Order Now" } as const;
 }
 
 export function SiteHeader({ phone }: { phone: string }) {
   const { user, isLoading, role } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const order = useOrderTarget();
 
   async function handleSignOut() {
     await queryClient.cancelQueries();
@@ -32,39 +31,42 @@ export function SiteHeader({ phone }: { phone: string }) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/90 backdrop-blur">
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:px-6">
-        <div className="flex min-w-0 items-center gap-8">
-          <Link to="/" className="flex min-w-0 items-center gap-2.5">
-            <JarMark className="size-9 shrink-0" />
-            <span className="truncate font-display text-xl font-bold tracking-tight text-primary">Kolahai</span>
-          </Link>
-          <nav aria-label="Site" className="hidden items-center gap-6 text-sm font-medium text-muted-foreground md:flex">
-            <Link to="/water-quality" className="transition-colors hover:text-primary">Lab report</Link>
-            {phone ? (
-              <a href={`tel:${phone}`} className="flex items-center gap-1.5 transition-colors hover:text-primary">
+      <div className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:px-6">
+        <Link to="/" className="flex min-w-0 items-center gap-2.5">
+          <JarMark className="size-9 shrink-0" />
+          <span className="truncate font-display text-xl font-bold tracking-tight text-primary">Kolahai</span>
+        </Link>
+
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          {phone ? (
+            <Button asChild variant="ghost" size="icon" className="size-9 rounded-full text-muted-foreground">
+              <a href={`tel:${phone}`} aria-label={`Call customer support at ${phone}`}>
                 <Phone className="size-4" />
-                {phone}
               </a>
-            ) : null}
-          </nav>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            </Button>
+          ) : null}
           {isLoading ? null : user && role ? (
             <>
-              <Button variant="ghost" size="sm" className="h-10" onClick={handleSignOut}>Sign out</Button>
-              <Button asChild className="h-10 rounded-full px-4 sm:px-5">
-                <Link to={ROLE_HOME[role]}>My dashboard</Link>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-9 rounded-full text-muted-foreground"
+                onClick={handleSignOut}
+                aria-label="Sign out"
+              >
+                <LogOut className="size-4" />
+              </Button>
+              <Button asChild variant="secondary" className="h-9 rounded-lg px-3 sm:px-4">
+                <Link to={ROLE_HOME[role]}>
+                  <span className="hidden sm:inline">My dashboard</span>
+                  <span className="sm:hidden">Dashboard</span>
+                </Link>
               </Button>
             </>
           ) : (
-            <>
-              <Button asChild variant="ghost" className="h-10 px-3">
-                <Link to="/auth">Login</Link>
-              </Button>
-              <Button asChild className="h-10 rounded-full px-4 sm:px-5">
-                <Link to={order.to}>Order<span className="hidden sm:inline">&nbsp;Water Now</span></Link>
-              </Button>
-            </>
+            <Button asChild variant="ghost" className="h-9 rounded-lg px-3">
+              <Link to="/auth">Login</Link>
+            </Button>
           )}
         </div>
       </div>
@@ -72,63 +74,27 @@ export function SiteHeader({ phone }: { phone: string }) {
   );
 }
 
-const footerLink = "text-primary-foreground/75 transition-colors hover:text-primary-foreground";
+const footerLink = "inline-flex items-center gap-1.5 transition-colors hover:text-primary";
 
 export function SiteFooter({ phone, fssai }: { phone: string; fssai: string }) {
   return (
-    <footer className="bg-primary-deep text-primary-foreground">
-      <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <JarMark className="size-9" />
-            <span className="font-display text-xl font-bold">Kolahai</span>
-          </div>
-          <p className="mt-4 max-w-xs text-sm text-primary-foreground/75">
-            Premium 20-litre drinking water jars, delivered to homes and businesses across Srinagar.
-          </p>
+    <footer className="border-t border-border bg-card/70">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p>FSSAI License No. {fssai || "to be updated"}</p>
+          <span className="hidden sm:inline" aria-hidden="true">·</span>
+          <p>Srinagar, Kashmir</p>
         </div>
-        <div className="text-sm">
-          <h2 className="font-display text-sm font-semibold tracking-wide uppercase">Contact</h2>
-          <ul className="mt-4 flex flex-col gap-3">
-            {phone ? (
-              <li>
-                <a href={`tel:${phone}`} className={`${footerLink} flex items-center gap-2`}>
-                  <Phone className="size-4 shrink-0" />
-                  {phone}
-                </a>
-              </li>
-            ) : null}
-            <li className="flex items-start gap-2 text-primary-foreground/75">
-              <MapPin className="mt-0.5 size-4 shrink-0" />
-              Service area: Srinagar, Kashmir only
-            </li>
-          </ul>
-        </div>
-        <div className="text-sm">
-          <h2 className="font-display text-sm font-semibold tracking-wide uppercase">Quality</h2>
-          <ul className="mt-4 flex flex-col gap-3">
-            <li>
-              <Link to="/water-quality" className={`${footerLink} flex items-center gap-2`}>
-                <FlaskConical className="size-4 shrink-0" />
-                Water quality &amp; lab report
-              </Link>
-            </li>
-            <li className="text-primary-foreground/75">FSSAI License No. {fssai || "to be updated"}</li>
-          </ul>
-        </div>
-        <div className="text-sm">
-          <h2 className="font-display text-sm font-semibold tracking-wide uppercase">Account</h2>
-          <ul className="mt-4 flex flex-col gap-3">
-            <li><Link to="/auth" className={footerLink}>Customer login</Link></li>
-            <li><Link to="/auth" className={footerLink}>Create an account</Link></li>
-          </ul>
-        </div>
-      </div>
-      <div className="border-t border-primary-foreground/15">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-5 text-xs text-primary-foreground/60 sm:px-6">
-          <p>© {new Date().getFullYear()} Kolahai. Pay the driver at your door by cash or UPI.</p>
-          <Link to="/staff" className="underline-offset-4 hover:text-primary-foreground hover:underline">Staff login</Link>
-        </div>
+        <nav aria-label="Support and account" className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {phone ? (
+            <a href={`tel:${phone}`} className={footerLink}>
+              <Phone className="size-3.5" />
+              Support
+            </a>
+          ) : null}
+          <Link to="/auth" className={footerLink}>Customer login</Link>
+          <Link to="/staff" className={footerLink}>Staff access</Link>
+        </nav>
       </div>
     </footer>
   );
