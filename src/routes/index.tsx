@@ -4,6 +4,7 @@ import { ArrowRight, Droplets, FlaskConical } from "lucide-react";
 import heroImage from "@/assets/hero-water-jar-doorstep.jpg";
 import { AppShell } from "@/components/app-shell";
 import { RouteError, RouteNotFound } from "@/components/route-states";
+import { FacilitySection } from "@/components/facility-section";
 import { SiteFooter, SiteHeader, useOrderTarget } from "@/components/site-chrome";
 import { Button } from "@/components/ui/button";
 import { JAR_PRICE_PAISE, formatRupees } from "@/lib/pricing";
@@ -111,6 +112,8 @@ function Index() {
               />
             </div>
           </section>
+
+          <FacilitySection />
         </div>
       </main>
       <SiteFooter phone={phone} fssai={fssai} />

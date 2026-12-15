@@ -35,6 +35,10 @@
   --color-primary-deep: var(--primary-deep);
   --color-success: var(--success);
   --color-water: var(--water);
+  --color-facility-foreground: var(--facility-foreground);
+  --color-facility-muted: var(--facility-muted);
+  --color-facility-line: var(--facility-line);
+  --color-facility-card: var(--facility-card);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -124,6 +128,16 @@
   --success: oklch(0.55 0.13 155);
   --gradient-lake: linear-gradient(160deg, var(--primary-deep), var(--primary) 60%, var(--water));
   --shadow-float: 0 18px 40px -18px color-mix(in oklab, var(--primary) 45%, transparent);
+  /* The facility panel keeps the same navy surface in light and dark mode, so its values are
+     fixed here instead of pointing at --primary, which flips to a light colour in .dark. */
+  --facility-deep: oklch(0.24 0.06 255);
+  --facility-mid: oklch(0.33 0.078 253);
+  --facility-lift: oklch(0.44 0.095 240);
+  --gradient-facility: linear-gradient(150deg, var(--facility-deep), var(--facility-mid) 55%, var(--facility-lift));
+  --facility-foreground: oklch(0.99 0.004 236);
+  --facility-muted: oklch(0.86 0.028 235);
+  --facility-line: oklch(0.99 0.004 236 / 18%);
+  --facility-card: oklch(0.99 0.004 236 / 10%);
 }
 
 .dark {
@@ -187,6 +201,10 @@
 
 @utility shadow-float {
   box-shadow: var(--shadow-float);
+}
+
+@utility bg-facility {
+  background-image: var(--gradient-facility);
 }
 
 .google-signin {
