@@ -1,5 +1,8 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { ChevronRight, FlaskConical, Phone } from "lucide-react";
+import { RouteError, RouteNotFound } from "@/components/route-states";
+import { publicBusinessSettingsQuery } from "@/lib/public-content-queries";
 import { AppShell } from "@/components/app-shell";
 import { LOGIN_INFO, LOGIN_PATH } from "@/components/login-screen";
 import { Button } from "@/components/ui/button";
@@ -21,7 +24,12 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  loader: ({ context }) => {
+    void context.queryClient.ensureQueryData(publicBusinessSettingsQuery);
+  },
   component: Index,
+  errorComponent: (props) => <AppShell><RouteError {...props} /></AppShell>,
+  notFoundComponent: () => <AppShell><RouteNotFound /></AppShell>,
 });
 
 const LOGINS = ["customer", "driver", "admin"] as const;
@@ -29,6 +37,8 @@ const LOGIN_SUBTITLE = { customer: "Book jars & track orders", driver: "Your ass
 
 function Index() {
   const { user, role } = useAuth();
+  const { data: business } = useSuspenseQuery(publicBusinessSettingsQuery);
+  const phone = business.customer_support_phone;
   return (
     <AppShell>
       <section className="bg-lake shadow-float relative overflow-hidden rounded-2xl px-5 py-5 text-primary-foreground">
@@ -41,6 +51,27 @@ function Index() {
           Delivered in Srinagar. Pay at your door.
         </p>
       </section>
+
+      <Link
+        to="/water-quality"
+        className="mt-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border-2 border-primary bg-card p-4 text-primary shadow-xs transition-colors hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden"
+      >
+        <FlaskConical className="size-6 shrink-0" />
+        <span className="font-display text-sm leading-tight font-bold tracking-wide">WATER QUALITY &amp; LAB TEST REPORT</span>
+        <ChevronRight className="size-5 shrink-0" />
+      </Link>
+
+      {phone ? (
+        <section className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-secondary p-4">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted-foreground">Customer support</p>
+            <a href={`tel:${phone}`} className="font-display text-lg font-bold text-secondary-foreground">{phone}</a>
+          </div>
+          <Button asChild className="h-11 rounded-full">
+            <a href={`tel:${phone}`}><Phone />Call support</a>
+          </Button>
+        </section>
+      ) : null}
 
       {user && role ? (
         <section className="mt-6 rounded-2xl border border-border bg-card p-5">
@@ -85,9 +116,13 @@ function Index() {
         </ul>
       </section>
 
-      <p className="mt-8 text-center text-sm text-muted-foreground">
-        We deliver inside Srinagar only.
-      </p>
+      <footer className="mt-8 border-t border-border pt-5 text-center text-sm text-muted-foreground">
+        <p>We deliver inside Srinagar only.</p>
+        <p className="mt-2 font-medium text-foreground">
+          FSSAI License No. {business.fssai_license_number || "to be updated"}
+        </p>
+        {phone ? <p className="mt-1">Customer support: <a href={`tel:${phone}`} className="text-primary underline underline-offset-4">{phone}</a></p> : null}
+      </footer>
     </AppShell>
   );
 }

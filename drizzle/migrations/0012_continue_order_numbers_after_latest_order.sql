@@ -1,0 +1,1 @@
+SELECT pg_catalog.setval('public.order_number_seq', (SELECT max(substr(order_number, 4)::bigint) FROM public.orders));

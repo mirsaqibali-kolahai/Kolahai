@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { RECOVERY_EVENT, RECOVERY_FLAG } from "@/lib/auth-schema";
 
 function NotFoundComponent() {
   return (
@@ -130,6 +131,10 @@ function RootComponent() {
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        sessionStorage.setItem(RECOVERY_FLAG, "1");
+        window.dispatchEvent(new Event(RECOVERY_EVENT));
+      }
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       void router.invalidate();
       if (event === "SIGNED_OUT") void queryClient.resetQueries({ queryKey: ["auth"] });

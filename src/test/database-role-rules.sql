@@ -11,3 +11,13 @@ SELECT 1 / CASE WHEN NOT has_function_privilege('authenticated', 'public.take_or
 SELECT 1 / CASE WHEN EXISTS (SELECT 1 FROM pg_class WHERE oid='public.addresses'::regclass AND relrowsecurity)
   AND EXISTS (SELECT 1 FROM pg_class WHERE oid='public.orders'::regclass AND relrowsecurity)
   THEN 1 ELSE 0 END AS private_data_has_row_security;
+SELECT 1 / CASE WHEN (SELECT count(*) = count(DISTINCT order_number) AND bool_and(order_number ~ '^KB-[0-9]{6,}$') FROM public.orders)
+  THEN 1 ELSE 0 END AS every_order_has_a_unique_kb_number;
+SELECT 1 / CASE WHEN NOT has_table_privilege('authenticated', 'public.profiles', 'INSERT')
+  AND NOT has_column_privilege('authenticated', 'public.profiles', 'user_id', 'UPDATE')
+  AND NOT has_table_privilege('anon', 'public.profiles', 'SELECT')
+  THEN 1 ELSE 0 END AS profiles_stay_private_and_linked;
+SELECT 1 / CASE WHEN NOT has_table_privilege('authenticated', 'public.water_quality_reports', 'INSERT')
+  AND NOT has_table_privilege('authenticated', 'public.water_quality_reports', 'UPDATE')
+  AND NOT has_column_privilege('anon', 'public.delivery_settings', 'factory_lat', 'SELECT')
+  THEN 1 ELSE 0 END AS only_admin_actions_change_reports_and_settings;

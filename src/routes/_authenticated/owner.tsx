@@ -13,6 +13,10 @@ import { allOrdersQuery, driversQuery, type Driver } from "@/lib/order-queries";
 import { formatRupees } from "@/lib/pricing";
 import { requireArea } from "@/lib/role-guard";
 import { DeliverySetup } from "@/components/delivery-setup";
+import { BusinessSettings, ReportManager } from "@/components/business-admin";
+import { useServerFn } from "@tanstack/react-start";
+import { authorizeDriver } from "@/lib/profile.functions";
+import { waterQualityReportsQuery } from "@/lib/profile-queries";
 import { deliverySettingsQuery, deliveryBatchesQuery, vehicleSettingsQuery } from "@/lib/delivery-queries";
 
 export const Route = createFileRoute("/_authenticated/owner")({
@@ -32,6 +36,7 @@ export const Route = createFileRoute("/_authenticated/owner")({
     context.queryClient.ensureQueryData(deliverySettingsQuery),
     context.queryClient.ensureQueryData(deliveryBatchesQuery),
     context.queryClient.ensureQueryData(vehicleSettingsQuery),
+    context.queryClient.ensureQueryData(waterQualityReportsQuery),
   ]),
   component: OwnerDashboard,
   errorComponent: RouteError,
@@ -43,6 +48,8 @@ function OwnerDashboard() {
   const { data: list } = useSuspenseQuery(allOrdersQuery);
   const { data: drivers } = useSuspenseQuery(driversQuery);
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const authorize = useServerFn(authorizeDriver);
   const [view, setView] = useState("orders");
   const [filter, setFilter] = useState("all");
   const refresh = () => Promise.all([
@@ -52,12 +59,13 @@ function OwnerDashboard() {
     queryClient.invalidateQueries({ queryKey: ["delivery-batches"] }),
   ]);
   const add = useMutation({
-    mutationFn: async (value: string) => {
-      const { error } = await supabase.rpc("add_driver", { _email: value });
-      if (error) throw error;
+    mutationFn: async (value: { email: string; password: string }) => {
+      const result = await authorize({ data: value });
+      if (!result.ok) throw new Error(result.error);
+      return result.message;
     },
-    onSuccess: async () => { setEmail(""); await refresh(); toast.success("Driver added."); },
-    onError: () => toast.error("Couldn't add the driver. Check the email and try again."),
+    onSuccess: async (message) => { setEmail(""); setPassword(""); await refresh(); toast.success(message); },
+    onError: (e) => toast.error(e.message || "Couldn't add the driver. Check the details and try again."),
   });
   const remove = useMutation({
     mutationFn: async (value: string) => {
@@ -67,7 +75,7 @@ function OwnerDashboard() {
     onSuccess: async () => { await refresh(); toast.success("Driver removed. Open orders reassigned where possible."); },
     onError: () => toast.error("Couldn't remove the driver."),
   });
-  function submit(e: FormEvent) { e.preventDefault(); if (email.trim()) add.mutate(email.trim()); }
+  function submit(e: FormEvent) { e.preventDefault(); if (email.trim()) add.mutate({ email: email.trim(), password }); }
   const count = (status: string) => list.filter((o) => o.status === status).length;
   const collected = list.filter((o) => o.status === "delivered").reduce((sum, o) => sum + o.total_paise, 0);
   const stats = [
@@ -88,8 +96,10 @@ function OwnerDashboard() {
         {stats.map((s) => <div key={s.label} className="rounded-lg border border-border bg-card p-4"><p className="text-sm text-muted-foreground">{s.label}</p><p className="font-display text-2xl font-bold">{s.value}</p></div>)}
       </div>
       <div className="mt-6 flex flex-wrap gap-2 border-b border-border pb-3" role="tablist" aria-label="Admin sections">
-        {["orders", "drivers", "customers", "delivery setup"].map((v) => <Button key={v} role="tab" aria-selected={view === v} variant={view === v ? "default" : "ghost"} onClick={() => setView(v)} className="capitalize">{v}</Button>)}
+        {["orders", "drivers", "customers", "delivery setup", "lab reports", "settings"].map((v) => <Button key={v} role="tab" aria-selected={view === v} variant={view === v ? "default" : "ghost"} onClick={() => setView(v)} className="capitalize">{v}</Button>)}
       </div>
+      {view === "lab reports" ? <section className="mt-5"><ReportManager /></section> : null}
+      {view === "settings" ? <section className="mt-5"><BusinessSettings /></section> : null}
       {view === "delivery setup" ? <section className="mt-5"><DeliverySetup /></section> : null}
       {view === "orders" ? <section className="mt-5">
         <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">All orders</h2><select aria-label="Filter orders" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-10 rounded-md border border-input bg-background px-2 text-sm"><option value="all">All statuses</option><option value="placed">Waiting</option><option value="out_for_delivery">On the way</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option></select></div>
@@ -99,7 +109,7 @@ function OwnerDashboard() {
       {view === "drivers" ? <section className="mt-5">
         <h2 className="text-lg font-semibold">Approved drivers</h2>
         <p className="text-sm text-muted-foreground">Daily routes use the factory location and each vehicle's saved jar capacity.</p>
-        <form onSubmit={submit} className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2"><div className="min-w-0"><Label htmlFor="driver-email">Driver's email</Label><Input id="driver-email" type="email" required className="mt-1.5 h-11" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="driver@gmail.com" /></div><Button type="submit" className="h-11" disabled={add.isPending}>Add driver</Button></form>
+        <form onSubmit={submit} className="mt-3 space-y-3"><div><Label htmlFor="driver-email">Driver's email</Label><Input id="driver-email" type="email" required className="mt-1.5 h-11" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="driver@example.com" /></div><div><Label htmlFor="driver-password">Temporary password</Label><Input id="driver-password" type="password" autoComplete="new-password" minLength={8} maxLength={72} className="mt-1.5 h-11" value={password} onChange={(e) => setPassword(e.target.value)} /><p className="mt-1 text-xs text-muted-foreground">At least 8 characters. Creates the driver's login; leave empty if the driver already has an account. The driver can change it later from the login page with "Forgot password?".</p></div><Button type="submit" className="h-11" disabled={add.isPending}>{add.isPending ? "Adding…" : "Add driver"}</Button></form>
         <ul className="mt-3 flex flex-col gap-2">{drivers.map((d) => <li key={d.email} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border bg-card px-4 py-2"><div className="min-w-0"><p className="truncate text-sm">{d.email}</p><p className="text-xs text-muted-foreground">{d.userId ? "Ready for deliveries" : "Waiting for first sign-in"}</p></div><Button variant="ghost" size="icon" aria-label={`Remove ${d.email}`} disabled={remove.isPending} onClick={() => remove.mutate(d.email)}><Trash2 /></Button></li>)}</ul>
         {drivers.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Add a driver to start assigning deliveries.</p> : null}
       </section> : null}

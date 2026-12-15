@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DriverLoginRouteImport } from './routes/driver-login'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as WaterQualityRouteImport } from './routes/water-quality'
 import { Route as AuthenticatedAddressesRouteImport } from './routes/_authenticated/addresses'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDeliveriesRouteImport } from './routes/_authenticated/deliveries'
@@ -24,6 +25,7 @@ import { Route as AuthenticatedOrderRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated/orders'
 import { Route as AuthenticatedOwnerRouteImport } from './routes/_authenticated/owner'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as ApiPublicWaterQualityReportRouteImport } from './routes/api/public/water-quality-report'
 import { Route as ApiPublicJobsDeliveryRoutesRouteImport } from './routes/api/public/jobs/delivery-routes'
 
 const IndexRoute = IndexRouteImport.update({
@@ -58,6 +60,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WaterQualityRoute = WaterQualityRouteImport.update({
+  id: '/water-quality',
+  path: '/water-quality',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAddressesRoute = AuthenticatedAddressesRouteImport.update({
@@ -100,6 +107,12 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicWaterQualityReportRoute =
+  ApiPublicWaterQualityReportRouteImport.update({
+    id: '/api/public/water-quality-report',
+    path: '/api/public/water-quality-report',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsDeliveryRoutesRoute =
   ApiPublicJobsDeliveryRoutesRouteImport.update({
     id: '/api/public/jobs/delivery-routes',
@@ -114,6 +127,7 @@ export interface FileRoutesByFullPath {
   '/driver-login': typeof DriverLoginRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/water-quality': typeof WaterQualityRoute
   '/addresses': typeof AuthenticatedAddressesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliveries': typeof AuthenticatedDeliveriesRoute
@@ -122,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/orders': typeof AuthenticatedOrdersRoute
   '/owner': typeof AuthenticatedOwnerRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/api/public/water-quality-report': typeof ApiPublicWaterQualityReportRoute
   '/api/public/jobs/delivery-routes': typeof ApiPublicJobsDeliveryRoutesRoute
 }
 export interface FileRoutesByTo {
@@ -131,6 +146,7 @@ export interface FileRoutesByTo {
   '/driver-login': typeof DriverLoginRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/water-quality': typeof WaterQualityRoute
   '/addresses': typeof AuthenticatedAddressesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliveries': typeof AuthenticatedDeliveriesRoute
@@ -139,6 +155,7 @@ export interface FileRoutesByTo {
   '/orders': typeof AuthenticatedOrdersRoute
   '/owner': typeof AuthenticatedOwnerRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/api/public/water-quality-report': typeof ApiPublicWaterQualityReportRoute
   '/api/public/jobs/delivery-routes': typeof ApiPublicJobsDeliveryRoutesRoute
 }
 export interface FileRoutesById {
@@ -150,6 +167,7 @@ export interface FileRoutesById {
   '/driver-login': typeof DriverLoginRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/water-quality': typeof WaterQualityRoute
   '/_authenticated/addresses': typeof AuthenticatedAddressesRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/deliveries': typeof AuthenticatedDeliveriesRoute
@@ -158,6 +176,7 @@ export interface FileRoutesById {
   '/_authenticated/orders': typeof AuthenticatedOrdersRoute
   '/_authenticated/owner': typeof AuthenticatedOwnerRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/api/public/water-quality-report': typeof ApiPublicWaterQualityReportRoute
   '/api/public/jobs/delivery-routes': typeof ApiPublicJobsDeliveryRoutesRoute
 }
 export interface FileRouteTypes {
@@ -169,6 +188,7 @@ export interface FileRouteTypes {
     | '/driver-login'
     | '/forgot-password'
     | '/reset-password'
+    | '/water-quality'
     | '/addresses'
     | '/dashboard'
     | '/deliveries'
@@ -177,6 +197,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/owner'
     | '/profile'
+    | '/api/public/water-quality-report'
     | '/api/public/jobs/delivery-routes'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -186,6 +207,7 @@ export interface FileRouteTypes {
     | '/driver-login'
     | '/forgot-password'
     | '/reset-password'
+    | '/water-quality'
     | '/addresses'
     | '/dashboard'
     | '/deliveries'
@@ -194,6 +216,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/owner'
     | '/profile'
+    | '/api/public/water-quality-report'
     | '/api/public/jobs/delivery-routes'
   id:
     | '__root__'
@@ -204,6 +227,7 @@ export interface FileRouteTypes {
     | '/driver-login'
     | '/forgot-password'
     | '/reset-password'
+    | '/water-quality'
     | '/_authenticated/addresses'
     | '/_authenticated/dashboard'
     | '/_authenticated/deliveries'
@@ -212,6 +236,7 @@ export interface FileRouteTypes {
     | '/_authenticated/orders'
     | '/_authenticated/owner'
     | '/_authenticated/profile'
+    | '/api/public/water-quality-report'
     | '/api/public/jobs/delivery-routes'
   fileRoutesById: FileRoutesById
 }
@@ -223,6 +248,8 @@ export interface RootRouteChildren {
   DriverLoginRoute: typeof DriverLoginRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  WaterQualityRoute: typeof WaterQualityRoute
+  ApiPublicWaterQualityReportRoute: typeof ApiPublicWaterQualityReportRoute
   ApiPublicJobsDeliveryRoutesRoute: typeof ApiPublicJobsDeliveryRoutesRoute
 }
 
@@ -275,6 +302,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/water-quality': {
+      id: '/water-quality'
+      path: '/water-quality'
+      fullPath: '/water-quality'
+      preLoaderRoute: typeof WaterQualityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/addresses': {
@@ -333,6 +367,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/water-quality-report': {
+      id: '/api/public/water-quality-report'
+      path: '/api/public/water-quality-report'
+      fullPath: '/api/public/water-quality-report'
+      preLoaderRoute: typeof ApiPublicWaterQualityReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/delivery-routes': {
       id: '/api/public/jobs/delivery-routes'
       path: '/api/public/jobs/delivery-routes'
@@ -376,6 +417,8 @@ const rootRouteChildren: RootRouteChildren = {
   DriverLoginRoute: DriverLoginRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  WaterQualityRoute: WaterQualityRoute,
+  ApiPublicWaterQualityReportRoute: ApiPublicWaterQualityReportRoute,
   ApiPublicJobsDeliveryRoutesRoute: ApiPublicJobsDeliveryRoutesRoute,
 }
 export const routeTree = rootRouteImport

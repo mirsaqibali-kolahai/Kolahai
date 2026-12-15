@@ -73,3 +73,25 @@ export const uploadWaterQualityReport = createServerFn({ method: "POST" })
     }
     return { ok: true, warning: null };
   });
+
+export const deleteWaterQualityReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ id: z.uuid() }).parse(data))
+  .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; error: string }> => {
+    const { data: isAdmin, error: roleError } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (roleError || !isAdmin) return { ok: false, error: "Only the admin can remove reports." };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: report, error } = await supabaseAdmin
+      .from("water_quality_reports")
+      .delete()
+      .eq("id", data.id)
+      .select("file_path")
+      .maybeSingle();
+    if (error || !report) return { ok: false, error: "This report couldn't be removed. Refresh and try again." };
+    const { error: fileError } = await supabaseAdmin.storage.from("water-quality-reports").remove([report.file_path]);
+    if (fileError) console.error("Removing report file failed", fileError);
+    return { ok: true };
+  });
