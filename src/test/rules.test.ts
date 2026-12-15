@@ -4,9 +4,9 @@ import { isInSrinagar } from "@/lib/srinagar";
 import { planRoute } from "@/lib/route";
 
 describe("jar price", () => {
-  it("charges ₹100 per jar", () => {
-    expect(orderTotalPaise(1)).toBe(10000);
-    expect(formatRupees(orderTotalPaise(3))).toBe("₹300");
+  it("charges ₹99 per jar", () => {
+    expect(orderTotalPaise(1)).toBe(9900);
+    expect(formatRupees(orderTotalPaise(3))).toBe("₹297");
   });
   it("rejects zero, fractional and oversized quantities", () => {
     expect(() => orderTotalPaise(0)).toThrow();

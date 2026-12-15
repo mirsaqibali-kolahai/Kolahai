@@ -1,24 +1,24 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { ChevronRight, FlaskConical, Phone } from "lucide-react";
-import { RouteError, RouteNotFound } from "@/components/route-states";
-import { publicBusinessSettingsQuery } from "@/lib/public-content-queries";
+import { ArrowRight, BadgeCheck, FlaskConical, MapPin, Phone, ShieldCheck, Truck } from "lucide-react";
+import heroImage from "@/assets/hero-water-jar-doorstep.jpg";
 import { AppShell } from "@/components/app-shell";
-import { LOGIN_INFO, LOGIN_PATH } from "@/components/login-screen";
+import { RouteError, RouteNotFound } from "@/components/route-states";
+import { SiteFooter, SiteHeader, useOrderTarget } from "@/components/site-chrome";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/use-auth";
 import { JAR_PRICE_PAISE, formatRupees } from "@/lib/pricing";
-import { ROLE_HOME } from "@/lib/roles";
+import { publicBusinessSettingsQuery } from "@/lib/public-content-queries";
 
+const title = "Kolahai — Premium 20-litre water jars delivered in Srinagar";
 const description =
-  "Book a 20 litre water jar in Srinagar. Delivered to your door, pay the driver by cash or UPI.";
+  "A better way to get your water. Premium 20-litre water jars delivered to your doorstep in Srinagar. Lab tested, pay at your door.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Kolahai — 20 litre water jars delivered in Srinagar" },
+      { title },
       { name: "description", content: description },
-      { property: "og:title", content: "Kolahai — 20 litre water jars delivered in Srinagar" },
+      { property: "og:title", content: title },
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -32,97 +32,159 @@ export const Route = createFileRoute("/")({
   notFoundComponent: () => <AppShell><RouteNotFound /></AppShell>,
 });
 
-const LOGINS = ["customer", "driver", "admin"] as const;
-const LOGIN_SUBTITLE = { customer: "Book jars & track orders", driver: "Your assigned deliveries", admin: "Manage your business" } as const;
+const TRUST = [
+  { icon: ShieldCheck, title: "Quality Assured", text: "Sealed, hygienic jars filled at our own plant in Srinagar." },
+  { icon: Truck, title: "Doorstep Delivery", text: "Brought to your door the next delivery day. No carrying, no queues." },
+  { icon: FlaskConical, title: "Lab Tested", text: "Tested by an independent laboratory. Read the latest report any time." },
+] as const;
+
+const STEPS = [
+  { title: "Order in a minute", text: "Choose how many jars you need and where to bring them." },
+  { title: "We deliver to your door", text: "Your jars arrive on our next delivery round in Srinagar." },
+  { title: "Pay at your door", text: "Pay the driver by cash or UPI when your water arrives." },
+] as const;
 
 function Index() {
-  const { user, role } = useAuth();
   const { data: business } = useSuspenseQuery(publicBusinessSettingsQuery);
   const phone = business.customer_support_phone;
+  const fssai = business.fssai_license_number;
+  const order = useOrderTarget();
+  const price = formatRupees(JAR_PRICE_PAISE);
+
   return (
-    <AppShell>
-      <section className="bg-lake shadow-float relative overflow-hidden rounded-2xl px-5 py-5 text-primary-foreground">
-        <p className="text-sm font-medium opacity-80">Srinagar, Kashmir</p>
-        <h1 className="mt-2 text-3xl leading-tight font-extrabold">
-          Kolahai water delivery
-        </h1>
-        <p className="mt-3 max-w-[32ch] opacity-90">
-          20 litre jars · {formatRupees(JAR_PRICE_PAISE)} each.
-          Delivered in Srinagar. Pay at your door.
-        </p>
-      </section>
-
-      <Link
-        to="/water-quality"
-        className="mt-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border-2 border-primary bg-card p-4 text-primary shadow-xs transition-colors hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden"
-      >
-        <FlaskConical className="size-6 shrink-0" />
-        <span className="font-display text-sm leading-tight font-bold tracking-wide">WATER QUALITY &amp; LAB TEST REPORT</span>
-        <ChevronRight className="size-5 shrink-0" />
-      </Link>
-
-      {phone ? (
-        <section className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-secondary p-4">
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">Customer support</p>
-            <a href={`tel:${phone}`} className="font-display text-lg font-bold text-secondary-foreground">{phone}</a>
-          </div>
-          <Button asChild className="h-11 rounded-full">
-            <a href={`tel:${phone}`}><Phone />Call support</a>
-          </Button>
-        </section>
-      ) : null}
-
-      {user && role ? (
-        <section className="mt-6 rounded-2xl border border-border bg-card p-5">
-          <p className="text-sm">
-            You're signed in as <span className="font-medium break-all">{user.email}</span>.
-          </p>
-          <Button asChild className="mt-4 h-11 w-full rounded-full">
-            <Link to={ROLE_HOME[role]}>Open my dashboard</Link>
-          </Button>
-        </section>
-      ) : null}
-
-      <section className="mt-6">
-        <h2 className="text-xl font-bold">Choose your login</h2>
-        <ul className="mt-4 flex flex-col gap-3">
-          {LOGINS.map((r) => {
-            const info = LOGIN_INFO[r];
-            return (
-              <li key={r}>
-                <Link
-                  to={LOGIN_PATH[r]}
-                  className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-lg border border-border bg-card p-3 shadow-xs transition-colors hover:border-primary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden"
-                >
-                  <span
-                    className={
-                      r === "customer"
-                        ? "flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground"
-                        : "flex size-12 items-center justify-center rounded-xl bg-secondary text-primary"
-                    }
-                  >
-                    <info.icon className="size-6" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block font-display text-lg font-semibold">{info.title}</span>
-                    <span className="block text-sm text-muted-foreground">{LOGIN_SUBTITLE[r]}</span>
-                  </span>
-                  <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+    <div className="flex min-h-screen flex-col bg-background">
+      <SiteHeader phone={phone} />
+      <main className="flex-1">
+        <section className="mx-auto grid w-full max-w-6xl items-center gap-8 px-4 pt-8 pb-12 sm:px-6 lg:grid-cols-2 lg:gap-14 lg:pt-14 lg:pb-20">
+          <div>
+            <p className="inline-flex items-center gap-2 rounded-full bg-secondary px-3.5 py-1.5 text-xs font-semibold tracking-wide text-primary uppercase">
+              <MapPin className="size-3.5" />
+              Srinagar, Kashmir
+            </p>
+            <h1 className="mt-5 text-4xl leading-[1.05] font-extrabold tracking-tight text-primary sm:text-5xl lg:text-6xl">
+              A better way to get your water.
+            </h1>
+            <p className="mt-5 max-w-md text-lg text-muted-foreground">
+              Premium 20-litre water jars delivered to your doorstep in Srinagar.
+            </p>
+            <div className="mt-6 flex items-end gap-3">
+              <p className="font-display text-5xl leading-none font-extrabold text-primary">{price}</p>
+              <p className="pb-1 text-sm leading-tight text-muted-foreground">
+                per jar
+                <br />
+                20 litres · delivery included
+              </p>
+            </div>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Button asChild className="shadow-float h-14 rounded-full px-8 text-base font-semibold">
+                <Link to={order.to}>
+                  {order.label}
+                  <ArrowRight />
                 </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                className="h-14 rounded-full border-primary/25 bg-card px-6 text-sm font-semibold whitespace-normal text-primary"
+              >
+                <Link to="/water-quality">
+                  <FlaskConical />
+                  View Water Quality &amp; Lab Test Report
+                </Link>
+              </Button>
+            </div>
+            <p className="mt-5 flex items-center gap-2 text-sm text-muted-foreground">
+              <BadgeCheck className="size-4 shrink-0 text-water" />
+              Pay at your door by cash or UPI. No advance payment.
+            </p>
+          </div>
 
-      <footer className="mt-8 border-t border-border pt-5 text-center text-sm text-muted-foreground">
-        <p>We deliver inside Srinagar only.</p>
-        <p className="mt-2 font-medium text-foreground">
-          FSSAI License No. {business.fssai_license_number || "to be updated"}
-        </p>
-        {phone ? <p className="mt-1">Customer support: <a href={`tel:${phone}`} className="text-primary underline underline-offset-4">{phone}</a></p> : null}
-      </footer>
-    </AppShell>
+          <div className="relative">
+            <img
+              src={heroImage}
+              alt="A 20-litre Kolahai drinking water jar delivered to the doorstep of a home in Srinagar"
+              width={1152}
+              height={1440}
+              fetchPriority="high"
+              className="shadow-float aspect-[4/3] w-full rounded-3xl object-cover object-[50%_70%] sm:aspect-[16/10] lg:aspect-[4/5] lg:object-center"
+            />
+            <div className="absolute bottom-4 left-4 rounded-2xl bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
+              <p className="text-xs font-medium text-muted-foreground">20-litre jar</p>
+              <p className="font-display text-2xl leading-tight font-extrabold text-primary">
+                {price} <span className="text-sm font-semibold text-muted-foreground">per jar</span>
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Why Kolahai" className="border-y border-border bg-card">
+          <ul className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-10 sm:grid-cols-3 sm:px-6">
+            {TRUST.map((item) => (
+              <li key={item.title} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4">
+                <span className="flex size-12 items-center justify-center rounded-2xl bg-secondary text-primary">
+                  <item.icon className="size-6" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-lg font-bold text-primary">{item.title}</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">{item.text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6">
+          <h2 className="text-3xl font-extrabold tracking-tight text-primary">How it works</h2>
+          <ol className="mt-8 grid gap-5 sm:grid-cols-3">
+            {STEPS.map((step, i) => (
+              <li key={step.title} className="rounded-2xl border border-border bg-card p-6">
+                <span className="font-display text-sm font-bold text-water">0{i + 1}</span>
+                <h3 className="mt-2 text-lg font-bold text-primary">{step.title}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
+          <div className="bg-lake shadow-float grid gap-8 rounded-3xl p-7 text-primary-foreground sm:p-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+            <div className="min-w-0">
+              <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">We're here to help</h2>
+              <p className="mt-2 max-w-md text-primary-foreground/80">
+                Questions about an order or a delivery? Talk to our customer support team.
+              </p>
+              <dl className="mt-6 grid gap-4 sm:grid-cols-2">
+                {phone ? (
+                  <div className="rounded-2xl bg-primary-foreground/10 p-4">
+                    <dt className="text-xs font-medium text-primary-foreground/70">Customer support</dt>
+                    <dd className="mt-1 font-display text-xl font-bold">
+                      <a href={`tel:${phone}`}>{phone}</a>
+                    </dd>
+                  </div>
+                ) : null}
+                <div className="rounded-2xl bg-primary-foreground/10 p-4">
+                  <dt className="text-xs font-medium text-primary-foreground/70">FSSAI License No.</dt>
+                  <dd className="mt-1 font-display text-xl font-bold break-all">{fssai || "to be updated"}</dd>
+                </div>
+              </dl>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
+              {phone ? (
+                <Button asChild className="h-12 rounded-full bg-primary-foreground px-7 text-base font-semibold text-primary hover:bg-primary-foreground/90">
+                  <a href={`tel:${phone}`}>
+                    <Phone />
+                    Call support
+                  </a>
+                </Button>
+              ) : null}
+              <Button asChild variant="outline" className="h-12 rounded-full border-primary-foreground/40 bg-transparent px-7 text-base font-semibold text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
+                <Link to={order.to}>{order.label}</Link>
+              </Button>
+            </div>
+          </div>
+        </section>
+      </main>
+      <SiteFooter phone={phone} fssai={fssai} />
+    </div>
   );
 }

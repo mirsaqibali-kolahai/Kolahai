@@ -9,5 +9,6 @@
 - [x] Show admin-editable FSSAI 11024430000176 and support +919622953994 on the homepage
 - [x] Activate both approved driver logins with 128-jar capacities and verify route eligibility
 - [x] Test sign-in, permissions, simultaneous numbering, report downloads and mobile layouts
+- [x] Redesign the homepage as a premium storefront, move staff logins to /staff, and change the jar price to ₹99
 - [ ] Owner to try a real registration email and a "Forgot password" email (needs a real inbox)
 - [ ] Owner to upload the real lab report PDF under Admin → Lab reports

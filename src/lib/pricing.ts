@@ -1,5 +1,5 @@
 // Single source of the jar price; the server computes every order total from it.
-export const JAR_PRICE_PAISE = 10000; // ₹100 per 20 L jar, delivery included
+export const JAR_PRICE_PAISE = 9900; // ₹99 per 20 L jar, delivery included
 export const MAX_JARS = 20;
 
 export function orderTotalPaise(quantity: number): number {

@@ -21,8 +21,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   async function handleSignOut() {
     await queryClient.cancelQueries();
-    queryClient.clear();
     await supabase.auth.signOut();
+    // Drop the signed-in account's data, then re-read auth so a page that stays mounted shows the signed-out state.
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "auth" });
+    await queryClient.resetQueries({ queryKey: ["auth"] });
     await navigate({ to: "/", replace: true });
   }
 
@@ -44,7 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
         ) : (
           <Button asChild size="sm" variant="outline">
-            <Link to="/">Login</Link>
+            <Link to="/">Home</Link>
           </Button>
         )}
       </header>

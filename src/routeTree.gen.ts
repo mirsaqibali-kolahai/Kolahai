@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DriverLoginRouteImport } from './routes/driver-login'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as StaffRouteImport } from './routes/staff'
 import { Route as WaterQualityRouteImport } from './routes/water-quality'
 import { Route as AuthenticatedAddressesRouteImport } from './routes/_authenticated/addresses'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
@@ -60,6 +61,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffRoute = StaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WaterQualityRoute = WaterQualityRouteImport.update({
@@ -127,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/driver-login': typeof DriverLoginRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/staff': typeof StaffRoute
   '/water-quality': typeof WaterQualityRoute
   '/addresses': typeof AuthenticatedAddressesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -146,6 +153,7 @@ export interface FileRoutesByTo {
   '/driver-login': typeof DriverLoginRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/staff': typeof StaffRoute
   '/water-quality': typeof WaterQualityRoute
   '/addresses': typeof AuthenticatedAddressesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -167,6 +175,7 @@ export interface FileRoutesById {
   '/driver-login': typeof DriverLoginRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/staff': typeof StaffRoute
   '/water-quality': typeof WaterQualityRoute
   '/_authenticated/addresses': typeof AuthenticatedAddressesRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
@@ -188,6 +197,7 @@ export interface FileRouteTypes {
     | '/driver-login'
     | '/forgot-password'
     | '/reset-password'
+    | '/staff'
     | '/water-quality'
     | '/addresses'
     | '/dashboard'
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/driver-login'
     | '/forgot-password'
     | '/reset-password'
+    | '/staff'
     | '/water-quality'
     | '/addresses'
     | '/dashboard'
@@ -227,6 +238,7 @@ export interface FileRouteTypes {
     | '/driver-login'
     | '/forgot-password'
     | '/reset-password'
+    | '/staff'
     | '/water-quality'
     | '/_authenticated/addresses'
     | '/_authenticated/dashboard'
@@ -248,6 +260,7 @@ export interface RootRouteChildren {
   DriverLoginRoute: typeof DriverLoginRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  StaffRoute: typeof StaffRoute
   WaterQualityRoute: typeof WaterQualityRoute
   ApiPublicWaterQualityReportRoute: typeof ApiPublicWaterQualityReportRoute
   ApiPublicJobsDeliveryRoutesRoute: typeof ApiPublicJobsDeliveryRoutesRoute
@@ -302,6 +315,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff': {
+      id: '/staff'
+      path: '/staff'
+      fullPath: '/staff'
+      preLoaderRoute: typeof StaffRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/water-quality': {
@@ -417,6 +437,7 @@ const rootRouteChildren: RootRouteChildren = {
   DriverLoginRoute: DriverLoginRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  StaffRoute: StaffRoute,
   WaterQualityRoute: WaterQualityRoute,
   ApiPublicWaterQualityReportRoute: ApiPublicWaterQualityReportRoute,
   ApiPublicJobsDeliveryRoutesRoute: ApiPublicJobsDeliveryRoutesRoute,
