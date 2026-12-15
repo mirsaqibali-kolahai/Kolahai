@@ -99,6 +99,13 @@
       "when": 1797325028468,
       "tag": "0013_restrict_profile_and_report_table_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797326597345,
+      "tag": "0014_restrict_delivery_settings_to_singleton_row",
+      "breakpoints": true
     }
   ]
 }

@@ -21,3 +21,7 @@ SELECT 1 / CASE WHEN NOT has_table_privilege('authenticated', 'public.water_qual
   AND NOT has_table_privilege('authenticated', 'public.water_quality_reports', 'UPDATE')
   AND NOT has_column_privilege('anon', 'public.delivery_settings', 'factory_lat', 'SELECT')
   THEN 1 ELSE 0 END AS only_admin_actions_change_reports_and_settings;
+SELECT 1 / CASE WHEN (SELECT count(*) = 2 AND bool_and(qual = '(id IS TRUE)')
+  FROM pg_policies
+  WHERE schemaname = 'public' AND tablename = 'delivery_settings' AND cmd = 'SELECT')
+  THEN 1 ELSE 0 END AS delivery_settings_reads_are_limited_to_the_singleton_row;
