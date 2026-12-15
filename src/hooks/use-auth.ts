@@ -1,4 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { primaryRole } from "@/lib/roles";
 import type { Database } from "@/integrations/supabase/types";
@@ -15,6 +16,8 @@ export const authQueryOptions = queryOptions({
   staleTime: 0,
   queryFn: async (): Promise<AuthState> => {
     const { data, error } = await supabase.auth.getUser();
+    // A dropped connection is not a sign-out: the saved session is still valid, so retry instead.
+    if (error && isAuthRetryableFetchError(error)) throw error;
     if (error) return { user: null, roles: [] };
     const user = data.user;
     if (!user) return { user: null, roles: [] };

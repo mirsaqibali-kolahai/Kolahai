@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
-import { ShieldCheck, Truck, User, type LucideIcon } from "lucide-react";
+import { Loader2, ShieldCheck, Truck, User, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
@@ -59,7 +59,7 @@ function GoogleLogo() {
 
 /** One sign-in screen per role. The role itself always comes from the database, never from this screen. */
 export function LoginScreen({ area }: { area: Role }) {
-  const { role } = useAuth();
+  const { role, isLoading } = useAuth();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const info = LOGIN_INFO[area];
@@ -81,6 +81,18 @@ export function LoginScreen({ area }: { area: Role }) {
       setBusy(false);
       toast.error("Sign-in didn't go through. Please try again.");
     }
+  }
+
+  // Restore a saved sign-in before showing the form, so returning users never see it flash.
+  if (isLoading || role) {
+    return (
+      <AppShell>
+        <div role="status" className="flex min-h-[60svh] flex-col items-center justify-center gap-3 text-muted-foreground">
+          <Loader2 className="size-6 animate-spin" aria-hidden="true" />
+          <p className="text-sm">{role ? "Opening your dashboard…" : "Checking your sign-in…"}</p>
+        </div>
+      </AppShell>
+    );
   }
 
   return (
