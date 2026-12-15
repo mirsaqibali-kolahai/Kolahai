@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDeliveryDate } from "@/lib/delivery-planner";
 import { deliverySettingsQuery } from "@/lib/delivery-queries";
+import { JAR_PRICE_PAISE, MAX_NEW_JAR_PRICE_PAISE, formatRupees } from "@/lib/pricing";
 import { waterQualityReportsQuery } from "@/lib/profile-queries";
 import { deleteWaterQualityReport, uploadWaterQualityReport } from "@/lib/water-quality.functions";
 
@@ -47,6 +48,44 @@ export function BusinessSettings() {
           <Input id="support-phone" type="tel" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1.5 h-11" />
         </div>
         <Button type="submit" disabled={save.isPending}><Save />Save business details</Button>
+      </form>
+    </section>
+  );
+}
+
+/** The admin's selling price for a new empty jar; leaving it empty stops offering new jars. */
+export function NewJarPriceSettings() {
+  const { data: settings } = useSuspenseQuery(deliverySettingsQuery);
+  const queryClient = useQueryClient();
+  const [rupees, setRupees] = useState(settings.new_jar_price_paise ? String(settings.new_jar_price_paise / 100) : "");
+  const save = useMutation({
+    mutationFn: async () => {
+      const text = rupees.trim();
+      const paise = text === "" ? null : Math.round(Number(text) * 100);
+      if (paise !== null && (!Number.isFinite(paise) || paise <= 0 || paise > MAX_NEW_JAR_PRICE_PAISE)) throw new Error("Enter a price between ₹1 and ₹10,000, or leave it empty.");
+      // The database accepts no price (new jars not offered) although the generated type marks it required.
+      const { error } = await supabase.rpc("save_new_jar_price", { _price_paise: paise ?? (null as unknown as number) });
+      if (error) throw new Error("Couldn't save the new jar price.");
+      return paise;
+    },
+    onSuccess: async (paise) => {
+      await queryClient.invalidateQueries({ queryKey: ["delivery-settings"] });
+      toast.success(paise ? `New jar price saved: ${formatRupees(paise)}.` : "New jars are no longer offered to customers.");
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <section>
+      <h2 className="text-lg font-semibold">New jar price</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Charged for each new 20 L jar, on top of the {formatRupees(JAR_PRICE_PAISE)} water. Applies to new orders only; earlier orders keep the price they were placed at. Leave it empty to stop offering new jars.
+      </p>
+      <form className="mt-4 space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); save.mutate(); }}>
+        <div>
+          <Label htmlFor="new-jar-price">Selling price of one new jar (₹)</Label>
+          <Input id="new-jar-price" inputMode="decimal" maxLength={8} placeholder="Not offered" value={rupees} onChange={(e) => setRupees(e.target.value.replace(/[^0-9.]/g, ""))} className="mt-1.5 h-11" />
+        </div>
+        <Button type="submit" disabled={save.isPending}><Save />Save new jar price</Button>
       </form>
     </section>
   );

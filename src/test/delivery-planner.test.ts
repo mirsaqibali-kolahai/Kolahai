@@ -59,11 +59,13 @@ describe("daily order Excel export", () => {
   it("names the file after the delivery date", () => {
     expect(exportFileName("2026-12-16")).toBe("Kolahai_Orders_16_December_2026.xlsx");
   });
-  it("writes one row with the 14 requested columns", () => {
-    const row = exportRow({ order_number: "KB-000008", customer_name: "Saqib Ali", phone: "9622953994", address: "House 12, Rajbagh, Srinagar", locality: "Rajbagh", pin_code: "190008", landmark: "Masjid", quantity: 4, total_paise: 39600, status: "placed", delivery_date: "2026-12-16" }, "business");
+  it("writes one row per order with the jar breakdown", () => {
+    const base = { order_number: "KB-000008", customer_name: "Saqib Ali", phone: "9622953994", address: "House 12, Rajbagh, Srinagar", locality: "Rajbagh", pin_code: "190008", landmark: "Masjid", status: "placed", delivery_date: "2026-12-16" };
+    const row = exportRow({ ...base, quantity: 4, new_jar_quantity: 0, new_jar_unit_price_paise: 0, total_paise: 39600 }, "business");
     expect(row).toHaveLength(EXPORT_HEADERS.length);
-    expect(EXPORT_HEADERS).toHaveLength(14);
-    expect(row).toEqual(["KB-000008", "Saqib Ali", "9622953994", "House 12, Rajbagh, Srinagar, near Masjid", "Rajbagh", "190008", "Business", "20 L water jar", 4, 396, "Pay on delivery", "Scheduled", "16 December 2026", ""]);
+    expect(row).toEqual(["KB-000008", "Saqib Ali", "9622953994", "House 12, Rajbagh, Srinagar, near Masjid", "Rajbagh", "190008", "Business", "REFILL ORDER", "4 water refills", 4, 4, 0, 4, 0, 396, "Pay on delivery", "Scheduled", "16 December 2026", ""]);
+    const mixed = exportRow({ ...base, quantity: 3, new_jar_quantity: 1, new_jar_unit_price_paise: 25000, total_paise: 54700 }, "residential");
+    expect(mixed.slice(7, 15)).toEqual(["MIXED ORDER", "2 water refills + 1 new jar with water", 3, 2, 1, 2, 250, 547]);
   });
 });
 import { cyclePhase, emptyCycle, formatCountdown, isCycleReadOnly, nextDeliveryDate, pendingDelivery } from "@/lib/delivery-cycles";

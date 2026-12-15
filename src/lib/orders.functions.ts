@@ -6,7 +6,7 @@ import { isInSrinagar } from "./srinagar";
 
 type PlaceOrderResult =
   | { ok: true; orderId: string; orderNumber: string; deliveryDate: string | null }
-  | { ok: false; error: string; reason?: "full" | "closed" };
+  | { ok: false; error: string; reason?: "full" | "closed" | "price" };
 
 export const placeOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -20,6 +20,14 @@ export const placeOrder = createServerFn({ method: "POST" })
     if (profileError || !profile?.customer_type) return { ok: false, error: "Complete your customer profile before placing an order." };
     if (!isInSrinagar(data.lat, data.lng)) {
       return { ok: false, error: "Sorry, we only deliver inside Srinagar." };
+    }
+    // The jar price comes from the admin's settings; the customer only says which price they were shown.
+    let newJarPricePaise = 0;
+    if (data.newJars > 0) {
+      const { data: settings, error: settingsError } = await context.supabase.from("delivery_settings").select("new_jar_price_paise").eq("id", true).single();
+      if (settingsError || !settings?.new_jar_price_paise) return { ok: false, reason: "price", error: "New jars are not available to order right now. You can still order a water refill." };
+      if (data.newJarPricePaise !== settings.new_jar_price_paise) return { ok: false, reason: "price", error: "The new jar price has changed. Please check the updated total and confirm again." };
+      newJarPricePaise = settings.new_jar_price_paise;
     }
     // The caller is verified above; the price is set here so a customer can never choose it.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -37,7 +45,9 @@ export const placeOrder = createServerFn({ method: "POST" })
         lng: data.lng,
         quantity: data.quantity,
         unit_price_paise: JAR_PRICE_PAISE,
-        total_paise: orderTotalPaise(data.quantity),
+        new_jar_quantity: data.newJars,
+        new_jar_unit_price_paise: newJarPricePaise,
+        total_paise: orderTotalPaise(data.quantity, data.newJars, newJarPricePaise),
         status: "placed",
         // The scheduling trigger validates this day against the cutoff and remaining capacity under a lock.
         ...(data.deliveryDate ? { delivery_date: data.deliveryDate } : {}),

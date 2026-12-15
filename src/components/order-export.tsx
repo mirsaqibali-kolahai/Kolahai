@@ -12,7 +12,7 @@ async function buildWorkbook(date: string | null): Promise<{ blob: Blob; count: 
   for (let from = 0; ; from += PAGE) {
     const base = supabase
       .from("orders")
-      .select("order_number,customer_id,customer_name,phone,address,locality,pin_code,landmark,quantity,total_paise,status,delivery_date");
+      .select("order_number,customer_id,customer_name,phone,address,locality,pin_code,landmark,quantity,new_jar_quantity,new_jar_unit_price_paise,total_paise,status,delivery_date");
     const scoped = date === null ? base.is("delivery_date", null) : base.eq("delivery_date", date);
     const { data, error } = await scoped.order("order_number").range(from, from + PAGE - 1);
     if (error) throw new Error("Couldn't read the orders for this delivery cycle. Please try again.");

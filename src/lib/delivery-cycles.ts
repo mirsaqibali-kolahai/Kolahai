@@ -9,12 +9,16 @@ export interface CycleSummary {
   cancelled: number;
   /** Jars on confirmed (not cancelled) orders. */
   jars: number;
+  /** Newly purchased jars on confirmed orders. */
+  newJars: number;
+  /** Empty jars due back on confirmed orders: one per refill. */
+  empties: number;
 }
 
 export type CyclePhase = "active" | "upcoming" | "delivering" | "past" | "undated";
 
 export function emptyCycle(date: string | null): CycleSummary {
-  return { date, total: 0, confirmed: 0, scheduled: 0, onTheWay: 0, delivered: 0, cancelled: 0, jars: 0 };
+  return { date, total: 0, confirmed: 0, scheduled: 0, onTheWay: 0, delivered: 0, cancelled: 0, jars: 0, newJars: 0, empties: 0 };
 }
 
 /** Confirmed orders that have not been delivered yet. */

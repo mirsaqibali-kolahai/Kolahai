@@ -113,7 +113,9 @@ function CycleStats({ cycle }: { cycle: CycleSummary }) {
     { label: "Confirmed orders", value: cycle.confirmed, hint: "not cancelled" },
     { label: "Pending orders", value: cycle.scheduled, hint: "not yet sent out" },
     { label: "Cancelled orders", value: cycle.cancelled, hint: "kept in this cycle" },
-    { label: "Jars ordered", value: cycle.jars, hint: "on confirmed orders" },
+    { label: "Jars ordered", value: cycle.jars, hint: "filled jars on confirmed orders" },
+    { label: "New jars purchased", value: cycle.newJars, hint: "included in jars ordered" },
+    { label: "Empty jars to collect", value: cycle.empties, hint: "one for every refill" },
     { label: "Pending delivery", value: pendingDelivery(cycle), hint: "not yet delivered" },
     { label: "Delivered", value: cycle.delivered, hint: "successfully delivered" },
   ];

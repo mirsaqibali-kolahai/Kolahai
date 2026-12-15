@@ -36,7 +36,7 @@ export const cycleSummariesQuery = queryOptions({
         rows.push({
           date: (r.delivery_date as string | null) ?? null,
           total: r.total_orders, confirmed: r.confirmed_orders, scheduled: r.scheduled_orders,
-          onTheWay: r.on_the_way_orders, delivered: r.delivered_orders, cancelled: r.cancelled_orders, jars: r.jars,
+          onTheWay: r.on_the_way_orders, delivered: r.delivered_orders, cancelled: r.cancelled_orders, jars: r.jars, newJars: r.new_jars, empties: r.empties_expected,
         });
       }
       if (data.length < PAGE) break;

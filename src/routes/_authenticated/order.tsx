@@ -16,7 +16,9 @@ import { RouteError, RouteNotFound } from "@/components/route-states";
 import { getCurrentPosition } from "@/lib/geo";
 import { orderInputSchema } from "@/lib/order-schema";
 import { placeOrder } from "@/lib/orders.functions";
-import { JAR_PRICE_PAISE, MAX_JARS, formatRupees } from "@/lib/pricing";
+import { JAR_PRICE_PAISE, MAX_JARS, formatRupees, newJarChargePaise, waterChargePaise } from "@/lib/pricing";
+import { jarReminder, refillCount } from "@/lib/order-jars";
+import { myOrdersQuery } from "@/lib/order-queries";
 import type { Point } from "@/lib/route";
 import { isInSrinagar } from "@/lib/srinagar";
 import { deliveryAvailabilityQuery, deliverySettingsQuery } from "@/lib/delivery-queries";
@@ -36,11 +38,63 @@ export const Route = createFileRoute("/_authenticated/order")({
     ],
   }),
   beforeLoad: ({ context }) => requireArea(context.queryClient, context.userId, "customer"),
-  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(myProfileQuery(context.userId)), context.queryClient.ensureQueryData(myAddressesQuery(context.userId)), context.queryClient.ensureQueryData(deliverySettingsQuery), context.queryClient.ensureQueryData(deliveryAvailabilityQuery)]),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(myProfileQuery(context.userId)), context.queryClient.ensureQueryData(myAddressesQuery(context.userId)), context.queryClient.ensureQueryData(deliverySettingsQuery), context.queryClient.ensureQueryData(deliveryAvailabilityQuery), context.queryClient.ensureQueryData(myOrdersQuery(context.userId))]),
   component: OrderPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
 });
+
+function Stepper({ title, hint, value, min, max, onChange, fewer, more, testId }: { title: string; hint: string; value: number; min: number; max: number; onChange: (n: number) => void; fewer: string; more: string; testId: string }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-2xl border border-border bg-card p-4">
+      <div className="min-w-0">
+        <p className="font-display font-semibold">{title}</p>
+        <p className="text-sm text-muted-foreground">{hint}</p>
+      </div>
+      <div className="flex items-center gap-3">
+        <Button type="button" variant="outline" size="icon" aria-label={fewer} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}><Minus /></Button>
+        <span data-testid={testId} className="w-6 text-center font-display text-2xl font-bold">{value}</span>
+        <Button type="button" variant="outline" size="icon" aria-label={more} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}><Plus /></Button>
+      </div>
+    </div>
+  );
+}
+
+/** Water and new jar charges shown separately, then the total, exactly as the server will charge them. */
+function PriceBreakdown({ quantity, newJars, newJarPrice }: { quantity: number; newJars: number; newJarPrice: number }) {
+  const water = waterChargePaise(quantity);
+  const jars = newJarChargePaise(newJars, newJarPrice);
+  return (
+    <dl data-testid="price-breakdown" className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
+      <dt>Water · {quantity} × {formatRupees(JAR_PRICE_PAISE)}</dt>
+      <dd className="text-right font-medium">{formatRupees(water)}</dd>
+      {newJars > 0 ? <>
+        <dt>New {newJars === 1 ? "jar" : "jars"} · {newJars} × {formatRupees(newJarPrice)}</dt>
+        <dd className="text-right font-medium">{formatRupees(jars)}</dd>
+      </> : null}
+      <dt className="mt-1 border-t border-border pt-2 font-semibold">Total</dt>
+      <dd className="mt-1 border-t border-border pt-2 text-right font-display text-lg font-bold text-primary">{formatRupees(water + jars)}</dd>
+    </dl>
+  );
+}
+
+function ReviewJars({ quantity, newJars, newJarPrice }: { quantity: number; newJars: number; newJarPrice: number }) {
+  const counts = { quantity, new_jar_quantity: newJars };
+  const { reminder, newJarNote } = jarReminder(counts);
+  return (
+    <>
+      <div className="rounded-xl border border-border p-4">
+        <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">{newJars === 0 ? "Water refill" : refillCount(counts) === 0 ? "Water with new jar" : "Water with new jar + refills"}</p>
+        <PriceBreakdown quantity={quantity} newJars={newJars} newJarPrice={newJarPrice} />
+      </div>
+      <div data-testid="jar-reminder" className="rounded-xl border border-primary/30 bg-secondary p-4 text-sm">
+        {reminder ? <p className="font-medium">{reminder}</p> : null}
+        {reminder ? <p className="mt-1">Empty jars to keep ready: <strong>{refillCount(counts)}</strong></p> : null}
+        {newJarNote ? <p className={reminder ? "mt-2" : "font-medium"}>{newJarNote}</p> : null}
+      </div>
+    </>
+  );
+}
 
 function OrderPage() {
   const { userId } = Route.useRouteContext();
@@ -54,7 +108,19 @@ function OrderPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const place = useServerFn(placeOrder);
-  const [quantity, setQuantity] = useState(1);
+  const { data: pastOrders } = useSuspenseQuery(myOrdersQuery(userId));
+  // The admin sets the new jar price; without one, only refills can be ordered.
+  const newJarPrice = deliverySettings.new_jar_price_paise ?? 0;
+  const canBuyJar = newJarPrice > 0;
+  const returning = pastOrders.some((o) => o.status !== "cancelled");
+  // Returning customers start on a refill; a first-time customer chooses, so a jar is never charged by default.
+  const [choice, setChoice] = useState<"refill" | "new" | null>(returning ? "refill" : null);
+  const kind = canBuyJar ? choice : "refill";
+  const [refillQty, setRefillQty] = useState(1);
+  const [newQty, setNewQty] = useState(1);
+  const [extraRefills, setExtraRefills] = useState(0);
+  const newJars = kind === "new" ? newQty : 0;
+  const quantity = kind === "new" ? newQty + extraRefills : refillQty;
   const [name, setName] = useState(profile.customer_type === "business" ? profile.business_name : profile.customer_name);
   const [phone, setPhone] = useState(profile.phone);
   // The default address is stored on the account, so it follows the customer to any device.
@@ -100,6 +166,8 @@ function OrderPage() {
             return;
           }
         }
+        // The admin may have changed the jar price since this page loaded.
+        if (result.reason === "price") await queryClient.invalidateQueries({ queryKey: ["delivery-settings"] });
         toast.error(result.error);
         return;
       }
@@ -130,6 +198,11 @@ function OrderPage() {
       return;
     }
     if (outside) return;
+    if (!kind) {
+      setErrors({ kind: "Choose Water Refill or Water with New Jar." });
+      document.getElementById("order-kind")?.scrollIntoView({ block: "center" });
+      return;
+    }
     const parsed = orderInputSchema.safeParse({
       customerName: name,
       phone,
@@ -139,6 +212,8 @@ function OrderPage() {
       landmark,
       ...(addressId ? { addressId } : {}),
       quantity,
+      newJars,
+      ...(newJars > 0 ? { newJarPricePaise: newJarPrice } : {}),
       lat: location.lat,
       lng: location.lng,
     });
@@ -183,41 +258,45 @@ function OrderPage() {
       <div>
         <h1 className="text-3xl font-bold">Book a jar</h1>
         <p className="mt-1 text-muted-foreground">
-          {formatRupees(JAR_PRICE_PAISE)} per 20 L jar, delivery included.
+          {formatRupees(JAR_PRICE_PAISE)} per 20 L jar of water, delivery included.
         </p>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-2xl border border-border bg-card p-4">
-        <div className="min-w-0">
-          <p className="font-display font-semibold">How many jars?</p>
-          <p className="text-sm text-muted-foreground">Up to {MAX_JARS} per order</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label="Fewer jars"
-            disabled={quantity <= 1}
-            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-          >
-            <Minus />
-          </Button>
-          <span data-testid="quantity" className="w-6 text-center font-display text-2xl font-bold">
-            {quantity}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label="More jars"
-            disabled={quantity >= MAX_JARS}
-            onClick={() => setQuantity((q) => Math.min(MAX_JARS, q + 1))}
-          >
-            <Plus />
-          </Button>
-        </div>
-      </div>
+      {canBuyJar ? (
+        <fieldset id="order-kind" className="rounded-2xl border border-border bg-card p-4">
+          <legend className="px-1 font-display font-semibold">What do you need?</legend>
+          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Order type">
+            {([
+              { id: "refill", title: "Water Refill", price: `${formatRupees(JAR_PRICE_PAISE)} per jar`, text: "I already have a 20 L jar. I will return one empty jar for every refill." },
+              { id: "new", title: "Water with New Jar", price: `${formatRupees(JAR_PRICE_PAISE)} water + ${formatRupees(newJarPrice)} per new jar`, text: "I do not have a 20 L jar. Bring a new jar filled with water." },
+            ] as const).map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                role="radio"
+                aria-checked={kind === o.id}
+                onClick={() => { setChoice(o.id); clearError("kind"); }}
+                className={`rounded-xl border px-3 py-3 text-left transition-colors ${kind === o.id ? "border-primary bg-secondary ring-1 ring-primary" : "border-border bg-background hover:border-primary"}`}
+              >
+                <span className="block font-display font-semibold">{o.title}</span>
+                <span className="block text-sm font-medium text-primary">{o.price}</span>
+                <span className="mt-1 block text-sm text-muted-foreground">{o.text}</span>
+              </button>
+            ))}
+          </div>
+          {err("kind")}
+        </fieldset>
+      ) : null}
+
+      {kind === "refill" ? (
+        <Stepper title="How many refills?" hint={`Up to ${MAX_JARS} per order · one empty jar back for each`} value={refillQty} min={1} max={MAX_JARS} onChange={setRefillQty} fewer="Fewer jars" more="More jars" testId="quantity" />
+      ) : null}
+      {kind === "new" ? (
+        <>
+          <Stepper title="New jars with water" hint={`${formatRupees(JAR_PRICE_PAISE + newJarPrice)} each · no empty jar needed`} value={newQty} min={1} max={MAX_JARS - extraRefills} onChange={setNewQty} fewer="Fewer new jars" more="More new jars" testId="new-jars" />
+          <Stepper title="Refills for jars you already have" hint={`${formatRupees(JAR_PRICE_PAISE)} each · optional`} value={extraRefills} min={0} max={MAX_JARS - newQty} onChange={setExtraRefills} fewer="Fewer refills" more="More refills" testId="extra-refills" />
+        </>
+      ) : null}
 
       <fieldset className="rounded-2xl border border-border bg-card p-4">
         <legend className="px-1 font-display font-semibold">Delivery day</legend>
@@ -334,13 +413,15 @@ function OrderPage() {
       )}
 
       <div className="rounded-2xl bg-secondary p-4">
-        <div className="flex items-baseline justify-between">
+        {kind ? <PriceBreakdown quantity={quantity} newJars={newJars} newJarPrice={newJarPrice} /> : null}
+        <div className="mt-3 flex items-baseline justify-between">
           <span className="text-sm text-secondary-foreground">Pay the driver on delivery</span>
           <span data-testid="total" className="font-display text-3xl font-extrabold text-primary">
-            {formatRupees(quantity * JAR_PRICE_PAISE)}
+            {kind ? formatRupees(waterChargePaise(quantity) + newJarChargePaise(newJars, newJarPrice)) : "—"}
           </span>
         </div>
         <p className="text-sm text-muted-foreground">Cash or UPI at your door.</p>
+        {kind ? <p data-testid="empties-due" className="mt-2 text-sm font-medium">{quantity - newJars > 0 ? `Empty jars to hand to the driver: ${quantity - newJars}` : "No empty jar to return on this delivery."}</p> : null}
       </div>
 
       <Button type="submit" size="lg" className="h-12 rounded-full text-base" disabled={mutation.isPending || outside}>
@@ -356,9 +437,10 @@ function OrderPage() {
                 <AlertDialogDescription>
                   {review.mode === "full"
                     ? fullyBookedMessage(localDeliveryDate(), review.fullDate, review.date)
-                    : `${review.input.quantity} × 20 L jar · ${formatRupees(review.input.quantity * JAR_PRICE_PAISE)}, paid to the driver at your door.`}
+                    : "Check your order below. You pay the driver at your door."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
+              <ReviewJars quantity={review.input.quantity} newJars={review.input.newJars} newJarPrice={review.input.newJarPricePaise ?? 0} />
               <div className="rounded-xl border border-border p-4">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Delivery address</p>
                 <p data-testid="confirm-address" className="mt-1 text-sm font-medium">

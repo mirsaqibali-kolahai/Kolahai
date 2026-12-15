@@ -163,6 +163,7 @@ export type Database = {
           factory_name: string
           fssai_license_number: string
           id: boolean
+          new_jar_price_paise: number | null
           updated_at: string
         }
         ComputedFields: never
@@ -174,6 +175,7 @@ export type Database = {
           factory_name?: string
           fssai_license_number?: string
           id?: boolean
+          new_jar_price_paise?: number | null
           updated_at?: string
         }
         Update: {
@@ -184,6 +186,7 @@ export type Database = {
           factory_name?: string
           fssai_license_number?: string
           id?: boolean
+          new_jar_price_paise?: number | null
           updated_at?: string
         }
         Relationships: []
@@ -220,11 +223,14 @@ export type Database = {
           delivery_date: string | null
           delivery_instructions: string
           driver_id: string | null
+          empties_collected: number | null
           id: string
           landmark: string
           lat: number
           lng: number
           locality: string
+          new_jar_quantity: number
+          new_jar_unit_price_paise: number
           order_number: string
           paid_at: string | null
           phone: string
@@ -247,11 +253,14 @@ export type Database = {
           delivery_date?: string | null
           delivery_instructions?: string
           driver_id?: string | null
+          empties_collected?: number | null
           id?: string
           landmark?: string
           lat: number
           lng: number
           locality?: string
+          new_jar_quantity?: number
+          new_jar_unit_price_paise?: number
           order_number?: string
           paid_at?: string | null
           phone: string
@@ -273,11 +282,14 @@ export type Database = {
           delivery_date?: string | null
           delivery_instructions?: string
           driver_id?: string | null
+          empties_collected?: number | null
           id?: string
           landmark?: string
           lat?: number
           lng?: number
           locality?: string
+          new_jar_quantity?: number
+          new_jar_unit_price_paise?: number
           order_number?: string
           paid_at?: string | null
           phone?: string
@@ -450,7 +462,9 @@ export type Database = {
           confirmed_orders: number
           delivered_orders: number
           delivery_date: string
+          empties_expected: number
           jars: number
+          new_jars: number
           on_the_way_orders: number
           scheduled_orders: number
           total_orders: number
@@ -482,7 +496,10 @@ export type Database = {
           user_id: string
         }[]
       }
-      mark_delivered: { Args: { _id: string }; Returns: boolean }
+      mark_delivered: {
+        Args: { _empties?: number; _id: string }
+        Returns: boolean
+      }
       my_cancellable_order_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]
@@ -518,6 +535,7 @@ export type Database = {
         Args: { _available: boolean; _capacity: number; _email: string }
         Returns: undefined
       }
+      save_new_jar_price: { Args: { _price_paise: number }; Returns: undefined }
       take_orders: { Args: { _ids?: string[] }; Returns: number }
     }
     Enums: {

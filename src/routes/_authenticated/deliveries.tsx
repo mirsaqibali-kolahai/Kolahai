@@ -1,4 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { Order } from "@/components/order-card";
+import { describeJars, emptiesExpected } from "@/lib/order-jars";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Check, Factory, Navigation, Phone, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -42,8 +47,10 @@ function DeliveriesPage() {
   const jars = remaining.reduce((sum, o) => sum + o.quantity, 0);
   const factory = active ? { lat: active.factory_lat, lng: active.factory_lng } : undefined;
   const startUrl = routeNavigationUrl(remaining, factory);
-  const deliver = useMutation({ mutationFn: async (id: string) => {
-    const { data, error } = await supabase.rpc("mark_delivered", { _id: id });
+  const newJars = remaining.reduce((sum, o) => sum + o.new_jar_quantity, 0);
+  const empties = remaining.reduce((sum, o) => sum + emptiesExpected(o), 0);
+  const deliver = useMutation({ mutationFn: async ({ id, collected }: { id: string; collected: number }) => {
+    const { data, error } = await supabase.rpc("mark_delivered", { _id: id, _empties: collected });
     if (error) throw error;
     if (!data) throw new Error("This delivery changed. Refresh your route.");
   }, onSuccess: async () => { await refresh(); toast.success("Delivered and paid. Next stop is ready."); }, onError: (e) => toast.error(e.message) });
@@ -52,14 +59,43 @@ function DeliveriesPage() {
     <div className="flex items-center justify-between gap-3"><h1 className="text-3xl font-bold">My deliveries</h1><Button variant="outline" size="icon" aria-label="Refresh deliveries" disabled={isFetching} onClick={() => void refresh()}><RefreshCw /></Button></div>
     <p className="mt-1 text-sm text-muted-foreground">{formatDeliveryDate(localDeliveryDate())} · Srinagar</p>
     {!next ? <section className="mt-8 border-t border-border pt-6"><Check className="size-8 text-primary" /><h2 className="mt-3 text-xl font-semibold">No deliveries remaining</h2><p className="mt-2 text-sm text-muted-foreground">Your next assigned route will appear here after daily preparation.</p></section> : <>
-      <section className="mt-5 border-y border-border py-4"><div className="grid grid-cols-3 gap-3"><div><p className="text-xs text-muted-foreground">Stops left</p><p className="text-xl font-bold">{remaining.length}</p></div><div><p className="text-xs text-muted-foreground">Jars left</p><p className="text-xl font-bold">{jars}</p></div><div><p className="text-xs text-muted-foreground">Collect</p><p className="text-xl font-bold">{formatRupees(total)}</p></div></div></section>
+      <section className="mt-5 border-y border-border py-4"><dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">{([["Stops left", remaining.length], ["Filled jars to deliver", jars], ["New jars to deliver", newJars], ["Empty jars to collect", empties], ["Money to collect", formatRupees(total)]] as const).map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-xl font-bold" data-testid={label}>{value}</dd></div>)}</dl></section>
       {active && factory ? <section className="mt-4"><p className="flex items-center gap-2 text-sm font-semibold"><Factory className="size-4" />Start: {active.factory_name}</p><p className="mt-1 text-sm text-muted-foreground">Load {active.total_jars} jars · Vehicle capacity {active.capacity_jars} jars · {(active.distance_meters / 1000).toFixed(1)} km saved route</p>{next.stop_sequence === 1 ? <div className="mt-3 flex flex-wrap gap-2"><Button asChild variant="outline"><a href={stopNavigationUrl(factory)} target="_blank" rel="noreferrer"><Factory />Go to factory</a></Button>{startUrl ? <Button asChild><a href={startUrl} target="_blank" rel="noreferrer"><Navigation />Start saved route</a></Button> : null}</div> : null}</section> : null}
       <section className="mt-6"><h2 className="mb-3 text-lg font-semibold">Next delivery{next.stop_sequence ? ` · Stop ${next.stop_sequence}` : ""}</h2><OrderCard order={next} showCustomer>
         <Button asChild className="h-12 w-full text-base"><a href={stopNavigationUrl(next)} target="_blank" rel="noreferrer"><Navigation />Navigate to customer</a></Button>
         <Button asChild variant="outline" className="h-11 flex-1"><a href={`tel:+91${next.phone}`}><Phone />Call customer</a></Button>
-        <AlertDialog><AlertDialogTrigger asChild><Button disabled={deliver.isPending} className="h-11 flex-1"><Check />Delivered & paid</Button></AlertDialogTrigger><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Confirm delivery</AlertDialogTitle><AlertDialogDescription>{next.quantity} jars delivered to {next.customer_name} and {formatRupees(next.total_paise)} collected?</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Not yet</AlertDialogCancel><AlertDialogAction onClick={() => deliver.mutate(next.id)}>Confirm delivery</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+        <CompleteDelivery key={next.id} order={next} pending={deliver.isPending} onConfirm={(collected) => deliver.mutate({ id: next.id, collected })} />
       </OrderCard></section>
-      {remaining.length > 1 ? <section className="mt-6"><h2 className="text-lg font-semibold">Coming next</h2><ol className="mt-3 divide-y divide-border">{remaining.slice(1).map((o, i) => <li key={o.id} className="flex gap-3 py-3"><span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground">{o.stop_sequence ?? i + 2}</span><div className="min-w-0"><p className="text-xs font-bold text-primary">{o.order_number}</p><p className="break-words font-semibold">{o.customer_name}</p><p className="text-sm text-muted-foreground">{formatFullAddress(o)}{o.landmark ? ` · near ${o.landmark}` : ""}</p><p className="mt-1 text-sm">{o.quantity} jars · {formatRupees(o.total_paise)}</p></div></li>)}</ol></section> : null}
+      {remaining.length > 1 ? <section className="mt-6"><h2 className="text-lg font-semibold">Coming next</h2><ol className="mt-3 divide-y divide-border">{remaining.slice(1).map((o, i) => <li key={o.id} className="flex gap-3 py-3"><span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground">{o.stop_sequence ?? i + 2}</span><div className="min-w-0"><p className="text-xs font-bold text-primary">{o.order_number}</p><p className="break-words font-semibold">{o.customer_name}</p><p className="text-sm text-muted-foreground">{formatFullAddress(o)}{o.landmark ? ` · near ${o.landmark}` : ""}</p><p className="mt-1 text-sm">{describeJars(o)} · collect {emptiesExpected(o)} empty · {formatRupees(o.total_paise)}</p></div></li>)}</ol></section> : null}
     </>}
   </div>;
+}
+
+/** The driver confirms the delivery and records how many empty jars actually came back. */
+function CompleteDelivery({ order, pending, onConfirm }: { order: Order; pending: boolean; onConfirm: (collected: number) => void }) {
+  const expected = emptiesExpected(order);
+  const [collected, setCollected] = useState(String(expected));
+  const count = collected === "" ? null : Number(collected);
+  const valid = count !== null && Number.isInteger(count) && count >= 0 && count <= 100;
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild><Button disabled={pending} className="h-11 flex-1"><Check />Mark delivery completed</Button></AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Complete delivery</AlertDialogTitle>
+          <AlertDialogDescription>{describeJars(order)} delivered to {order.customer_name} and {formatRupees(order.total_paise)} collected?</AlertDialogDescription>
+        </AlertDialogHeader>
+        <div>
+          <Label htmlFor="empties-collected">Empty jars collected</Label>
+          <Input id="empties-collected" className="mt-1.5 h-12 text-lg" inputMode="numeric" maxLength={3} value={collected} onChange={(e) => setCollected(e.target.value.replace(/\D/g, ""))} />
+          <p className="mt-1 text-sm text-muted-foreground">Expected: {expected}. Enter the number you actually took back.</p>
+          {!valid ? <p className="mt-1 text-sm text-destructive">Enter how many empty jars you collected (0 if none).</p> : null}
+        </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Not yet</AlertDialogCancel>
+          <AlertDialogAction disabled={!valid} onClick={() => { if (valid) onConfirm(count); }}>Confirm delivery</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
 }

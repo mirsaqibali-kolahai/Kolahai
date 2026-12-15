@@ -134,6 +134,13 @@
       "when": 1797341386280,
       "tag": "0018_delivery_cycle_dashboard",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797343024017,
+      "tag": "0019_new_jar_purchase_and_empty_jar_return",
+      "breakpoints": true
     }
   ]
 }

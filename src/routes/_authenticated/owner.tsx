@@ -15,7 +15,7 @@ import { CycleDetail, CycleHeader, CycleHistory, LiveOperations, useOrdersLive }
 import { cycleClockQuery, cycleOrdersQuery, cycleSummariesQuery } from "@/lib/cycle-queries";
 import { UNDATED_CYCLE, cycleFromParam } from "@/lib/delivery-cycles";
 import { DeliverySetup } from "@/components/delivery-setup";
-import { BusinessSettings, ReportManager } from "@/components/business-admin";
+import { BusinessSettings, NewJarPriceSettings, ReportManager } from "@/components/business-admin";
 import { useServerFn } from "@tanstack/react-start";
 import { authorizeDriver } from "@/lib/profile.functions";
 import { waterQualityReportsQuery } from "@/lib/profile-queries";
@@ -123,7 +123,7 @@ function OwnerDashboard() {
       {view === "live" ? <section className="mt-5"><LiveOperations /></section> : null}
       {view === "history" ? <section className="mt-5">{chosen ? <CycleDetail key={chosen} date={cycleFromParam(chosen)} /> : <CycleHistory />}</section> : null}
       {view === "lab reports" ? <section className="mt-5"><ReportManager /></section> : null}
-      {view === "settings" ? <section className="mt-5"><BusinessSettings /></section> : null}
+      {view === "settings" ? <section className="mt-5"><div className="space-y-8"><NewJarPriceSettings /><BusinessSettings /></div></section> : null}
       {view === "delivery setup" ? <section className="mt-5"><DeliverySetup /></section> : null}
       {view === "drivers" ? <section className="mt-5">
         <h2 className="text-lg font-semibold">Approved drivers</h2>
