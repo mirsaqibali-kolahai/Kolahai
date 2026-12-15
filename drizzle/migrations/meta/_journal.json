@@ -78,6 +78,13 @@
       "when": 1797239390323,
       "tag": "0010_order_numbers_customer_profiles_quality_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797314394945,
+      "tag": "0011_secure_report_publication_storage_and_order_number_growth",
+      "breakpoints": true
     }
   ]
 }

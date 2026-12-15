@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { requireArea } from "@/lib/role-guard";
+import { myProfileQuery } from "@/lib/profile-queries";
 import { myAddressesQuery } from "@/lib/address-queries";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { getCurrentPosition } from "@/lib/geo";
@@ -32,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/order")({
     ],
   }),
   beforeLoad: ({ context }) => requireArea(context.queryClient, context.userId, "customer"),
-  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(myAddressesQuery(context.userId)), context.queryClient.ensureQueryData(deliverySettingsQuery)]),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(myProfileQuery(context.userId)), context.queryClient.ensureQueryData(myAddressesQuery(context.userId)), context.queryClient.ensureQueryData(deliverySettingsQuery)]),
   component: OrderPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
@@ -42,14 +43,15 @@ function OrderPage() {
   const { userId } = Route.useRouteContext();
   const { data: addresses } = useSuspenseQuery(myAddressesQuery(userId));
   const { data: deliverySettings } = useSuspenseQuery(deliverySettingsQuery);
+  const { data: profile } = useSuspenseQuery(myProfileQuery(userId));
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const place = useServerFn(placeOrder);
   const [quantity, setQuantity] = useState(1);
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
-  const [landmark, setLandmark] = useState("");
+  const [name, setName] = useState(profile.customer_type === "business" ? profile.business_name : profile.customer_name);
+  const [phone, setPhone] = useState(profile.phone);
+  const [address, setAddress] = useState(profile.address);
+  const [landmark, setLandmark] = useState(profile.landmark);
   const [location, setLocation] = useState<Point | null>(null);
   const [locating, setLocating] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -64,7 +66,7 @@ function OrderPage() {
         return;
       }
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
-      toast.success("Order scheduled. Your delivery date is shown in My orders.");
+      toast.success(`Order ${result.orderNumber} scheduled. Your delivery date is shown in My orders.`);
       await navigate({ to: "/orders" });
     },
     onError: () => toast.error("We couldn't place your order. Please try again."),

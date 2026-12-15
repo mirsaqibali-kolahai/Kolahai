@@ -65,6 +65,8 @@ function DashboardPage() {
       </section>
 
       <div className="mt-8 grid grid-cols-2 gap-3">
+        <Link to="/profile" className={linkCard}><MapPin className="size-5 text-primary" /><span>My profile</span></Link>
+        <Link to="/water-quality" className={linkCard}><ClipboardList className="size-5 text-primary" /><span>Water quality</span></Link>
         <Link to="/orders" className={linkCard}>
           <ClipboardList className="size-5 text-primary" />
           <span className="truncate">My orders</span>

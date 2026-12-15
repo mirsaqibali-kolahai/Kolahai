@@ -35,6 +35,7 @@ export function OrderCard({
         <div className="flex min-w-0 items-start gap-3">
           {lead}
           <div className="min-w-0">
+            <p className="text-sm font-bold text-primary">{order.order_number}</p>
             <p className="truncate font-display text-lg font-semibold">
               {showCustomer ? order.customer_name : `${order.quantity} × 20 L jar`}
             </p>

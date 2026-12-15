@@ -4,7 +4,7 @@ import { orderInputSchema } from "./order-schema";
 import { JAR_PRICE_PAISE, orderTotalPaise } from "./pricing";
 import { isInSrinagar } from "./srinagar";
 
-type PlaceOrderResult = { ok: true; orderId: string } | { ok: false; error: string };
+type PlaceOrderResult = { ok: true; orderId: string; orderNumber: string } | { ok: false; error: string };
 
 export const placeOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -14,6 +14,8 @@ export const placeOrder = createServerFn({ method: "POST" })
     if (rolesError || (roles ?? []).some((r) => r.role === "admin" || r.role === "driver")) {
       return { ok: false, error: "Only customer accounts can place orders." };
     }
+    const { data: profile, error: profileError } = await context.supabase.from("profiles").select("customer_type").eq("user_id", context.userId).single();
+    if (profileError || !profile?.customer_type) return { ok: false, error: "Complete your customer profile before placing an order." };
     if (!isInSrinagar(data.lat, data.lng)) {
       return { ok: false, error: "Sorry, we only deliver inside Srinagar." };
     }
@@ -34,11 +36,11 @@ export const placeOrder = createServerFn({ method: "POST" })
         total_paise: orderTotalPaise(data.quantity),
         status: "placed",
       })
-      .select("id")
+      .select("id,order_number")
       .single();
     if (error || !row) {
       console.error("placeOrder failed", error);
       return { ok: false, error: "We couldn't save your order. Please try again." };
     }
-    return { ok: true, orderId: row.id };
+    return { ok: true, orderId: row.id, orderNumber: row.order_number };
   });

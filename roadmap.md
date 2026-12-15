@@ -6,5 +6,5 @@
 - [ ] Add verified email/password authentication, password reset and admin-created driver credentials
 - [ ] Add mandatory residential/business onboarding and editable customer profiles
 - [ ] Add an admin-managed water-quality PDF archive with only the latest report public
-- [ ] Show admin-editable FSSAI and customer-support details on the homepage
+- [ ] Show admin-editable FSSAI 11024430000176 and support +919622953994 on the homepage
 - [ ] Test authentication, permissions, simultaneous numbering, report downloads and mobile layouts

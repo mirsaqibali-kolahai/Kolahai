@@ -18,7 +18,7 @@ export const authQueryOptions = queryOptions({
     if (error) return { user: null, roles: [] };
     const user = data.user;
     if (!user) return { user: null, roles: [] };
-    // Grants the owner role to the first account and the driver role to approved emails.
+    // Claims only admin-approved driver roles; existing admin grants remain unchanged.
     const { error: claimError } = await supabase.rpc("claim_roles");
     if (claimError) throw claimError;
     const { data: rows, error: rolesError } = await supabase.from("user_roles").select("role").eq("user_id", user.id);

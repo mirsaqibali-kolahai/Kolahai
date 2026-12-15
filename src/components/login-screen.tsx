@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
+import { EmailLogin } from "@/components/email-login";
 import { useAuth } from "@/hooks/use-auth";
 import { lovable } from "@/integrations/lovable";
 import { ROLE_HOME, type Role } from "@/lib/roles";
@@ -24,7 +25,7 @@ export const LOGIN_INFO: Record<
     name: "Customer",
     title: "Customer login",
     text: "Book 20 litre water jars and track your orders.",
-    note: "New here? Signing in creates your customer account.",
+    note: "Register with any valid email address, then verify your email to start booking.",
     wrong: "",
   },
   driver: {
@@ -32,7 +33,7 @@ export const LOGIN_INFO: Record<
     name: "Driver",
     title: "Driver login",
     text: "See the deliveries assigned to you and follow your route.",
-    note: "Use the email the owner approved for you. Other accounts open the customer area.",
+    note: "Use your admin-authorized email and password. Driver permissions cannot be self-registered.",
     wrong: "This account is not an approved driver. Ask the owner to add your email.",
   },
   admin: {
@@ -94,7 +95,9 @@ export function LoginScreen({ area }: { area: Role }) {
         <h1 className="mt-1 text-3xl font-bold">{info.title}</h1>
         <p className="mt-2 text-muted-foreground">{info.text}</p>
 
-        <div className="mt-7 flex flex-col gap-3">
+        <EmailLogin area={area} />
+        <p className="mt-6 text-center text-xs text-muted-foreground">Or continue with your existing account</p>
+        <div className="mt-3 flex flex-col gap-3">
           <Button
             type="button"
             disabled={busy || role !== null}
