@@ -17,8 +17,13 @@ function longDate(date: string): string {
 }
 
 /** e.g. Kolahai_Orders_16_December_2026.xlsx */
-export function exportFileName(date: string): string {
-  return `Kolahai_Orders_${longDate(date).replaceAll(" ", "_")}.xlsx`;
+export function exportFileName(date: string | null): string {
+  return `Kolahai_Orders_${date ? longDate(date).replaceAll(" ", "_") : "Without_Delivery_Date"}.xlsx`;
+}
+
+/** Orders to deliver first, cancelled ones at the bottom; order numbers keep their order within each group. */
+export function exportOrder<T extends { status: string }>(orders: readonly T[]): T[] {
+  return [...orders.filter((o) => o.status !== "cancelled"), ...orders.filter((o) => o.status === "cancelled")];
 }
 
 /** One spreadsheet row per order, from the address saved on the order itself. Delivery instructions are not collected, so that cell stays blank. */

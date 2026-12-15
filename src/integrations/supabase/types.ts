@@ -434,6 +434,28 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      delivery_cycle_clock: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active_date: string
+          closes_at: string
+          server_now: string
+          today: string
+        }[]
+      }
+      delivery_cycle_summaries: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          cancelled_orders: number
+          confirmed_orders: number
+          delivered_orders: number
+          delivery_date: string
+          jars: number
+          on_the_way_orders: number
+          scheduled_orders: number
+          total_orders: number
+        }[]
+      }
       distance_km: {
         Args: { _lat1: number; _lat2: number; _lng1: number; _lng2: number }
         Returns: number

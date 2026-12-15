@@ -1,20 +1,19 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
-import { Navigation, Trash2, RefreshCw } from "lucide-react";
+import { Trash2, RefreshCw } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { formatFullAddress } from "@/lib/address-schema";
-import { stopNavigationUrl } from "@/lib/route";
-import { OrderCard, type Order } from "@/components/order-card";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
-import { allOrdersQuery, driversQuery, type Driver } from "@/lib/order-queries";
-import { formatRupees } from "@/lib/pricing";
+import { allOrdersQuery, driversQuery } from "@/lib/order-queries";
 import { requireArea } from "@/lib/role-guard";
-import { OrderExport } from "@/components/order-export";
+import { CycleDetail, CycleHeader, CycleHistory, LiveOperations, useOrdersLive } from "@/components/cycle-dashboard";
+import { cycleClockQuery, cycleOrdersQuery, cycleSummariesQuery } from "@/lib/cycle-queries";
+import { UNDATED_CYCLE, cycleFromParam } from "@/lib/delivery-cycles";
 import { DeliverySetup } from "@/components/delivery-setup";
 import { BusinessSettings, ReportManager } from "@/components/business-admin";
 import { useServerFn } from "@tanstack/react-start";
@@ -22,7 +21,27 @@ import { authorizeDriver } from "@/lib/profile.functions";
 import { waterQualityReportsQuery } from "@/lib/profile-queries";
 import { deliverySettingsQuery, deliveryBatchesQuery, vehicleSettingsQuery } from "@/lib/delivery-queries";
 
+const VIEWS = [
+  { id: "live", label: "Live Operations" },
+  { id: "history", label: "Delivery Cycle History" },
+  { id: "drivers", label: "Drivers" },
+  { id: "customers", label: "Customers" },
+  { id: "delivery setup", label: "Delivery setup" },
+  { id: "lab reports", label: "Lab reports" },
+  { id: "settings", label: "Settings" },
+] as const;
+
 export const Route = createFileRoute("/_authenticated/owner")({
+  // No view opens the live cycle; `cycle` is one delivery date (or the undated group) chosen from the history.
+  validateSearch: (search: Record<string, unknown>): { view?: string; cycle?: string } => {
+    const view = search["view"];
+    const cycle = search["cycle"];
+    return {
+      ...(typeof view === "string" && VIEWS.some((v) => v.id === view) && view !== "live" ? { view } : {}),
+      ...(typeof cycle === "string" && (/^\d{4}-\d{2}-\d{2}$/.test(cycle) || cycle === UNDATED_CYCLE) ? { cycle } : {}),
+    };
+  },
+  loaderDeps: ({ search }) => ({ cycle: search.cycle }),
   head: () => ({ meta: [
     { title: "Admin dashboard — Kolahai" },
     { name: "description", content: "Manage Kolahai orders, customers and approved drivers." },
@@ -33,14 +52,19 @@ export const Route = createFileRoute("/_authenticated/owner")({
     { name: "robots", content: "noindex" },
   ] }),
   beforeLoad: ({ context }) => requireArea(context.queryClient, context.userId, "admin"),
-  loader: ({ context }) => Promise.all([
+  loader: async ({ context, deps }) => {
+    const clock = await context.queryClient.fetchQuery(cycleClockQuery);
+    await Promise.all([
+    context.queryClient.ensureQueryData(cycleSummariesQuery),
+    context.queryClient.ensureQueryData(cycleOrdersQuery(deps.cycle ? cycleFromParam(deps.cycle) : clock.activeDate)),
     context.queryClient.ensureQueryData(allOrdersQuery),
     context.queryClient.ensureQueryData(driversQuery),
     context.queryClient.ensureQueryData(deliverySettingsQuery),
     context.queryClient.ensureQueryData(deliveryBatchesQuery),
     context.queryClient.ensureQueryData(vehicleSettingsQuery),
     context.queryClient.ensureQueryData(waterQualityReportsQuery),
-  ]),
+    ]);
+  },
   component: OwnerDashboard,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
@@ -53,13 +77,18 @@ function OwnerDashboard() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const authorize = useServerFn(authorizeDriver);
-  const [view, setView] = useState("orders");
-  const [filter, setFilter] = useState("all");
+  const search = Route.useSearch();
+  const { data: clock } = useSuspenseQuery(cycleClockQuery);
+  useOrdersLive();
+  // A chosen cycle that turns out to be the current one is simply the live view.
+  const chosen = search.cycle && search.cycle !== clock.activeDate ? search.cycle : undefined;
+  const view = chosen ? "history" : search.view ?? "live";
   const refresh = () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ["orders"] }),
     queryClient.invalidateQueries({ queryKey: ["drivers"] }),
     queryClient.invalidateQueries({ queryKey: ["driver-vehicles"] }),
     queryClient.invalidateQueries({ queryKey: ["delivery-batches"] }),
+    queryClient.invalidateQueries({ queryKey: ["delivery-cycle-clock"] }),
   ]);
   const add = useMutation({
     mutationFn: async (value: { email: string; password: string }) => {
@@ -79,14 +108,6 @@ function OwnerDashboard() {
     onError: () => toast.error("Couldn't remove the driver."),
   });
   function submit(e: FormEvent) { e.preventDefault(); if (email.trim()) add.mutate({ email: email.trim(), password }); }
-  const count = (status: string) => list.filter((o) => o.status === status).length;
-  const collected = list.filter((o) => o.status === "delivered").reduce((sum, o) => sum + o.total_paise, 0);
-  const stats = [
-    { label: "Waiting", value: String(count("placed")) },
-    { label: "On the way", value: String(count("out_for_delivery")) },
-    { label: "Delivered", value: String(count("delivered")) },
-    { label: "Collected", value: formatRupees(collected) },
-  ];
   const customers = [...new Map(list.map((o) => [o.customer_id, o])).values()];
   return (
     <div className="pt-2">
@@ -94,22 +115,16 @@ function OwnerDashboard() {
         <h1 className="text-3xl font-bold">Admin dashboard</h1>
         <Button variant="outline" size="icon" aria-label="Refresh dashboard" onClick={() => void refresh()}><RefreshCw /></Button>
       </div>
-      <p className="mt-1 text-sm text-muted-foreground">Latest 100 orders · Srinagar</p>
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        {stats.map((s) => <div key={s.label} className="rounded-lg border border-border bg-card p-4"><p className="text-sm text-muted-foreground">{s.label}</p><p className="font-display text-2xl font-bold">{s.value}</p></div>)}
-      </div>
+      <p className="mt-1 text-sm text-muted-foreground">One delivery cycle at a time · Srinagar</p>
+      <CycleHeader />
       <div className="mt-6 flex flex-wrap gap-2 border-b border-border pb-3" role="tablist" aria-label="Admin sections">
-        {["orders", "drivers", "customers", "delivery setup", "lab reports", "settings"].map((v) => <Button key={v} role="tab" aria-selected={view === v} variant={view === v ? "default" : "ghost"} onClick={() => setView(v)} className="capitalize">{v}</Button>)}
+        {VIEWS.map((v) => <Button key={v.id} asChild role="tab" aria-selected={view === v.id} variant={view === v.id ? "default" : "ghost"}><Link to="/owner" search={v.id === "live" ? {} : { view: v.id }}>{v.label}</Link></Button>)}
       </div>
+      {view === "live" ? <section className="mt-5"><LiveOperations /></section> : null}
+      {view === "history" ? <section className="mt-5">{chosen ? <CycleDetail key={chosen} date={cycleFromParam(chosen)} /> : <CycleHistory />}</section> : null}
       {view === "lab reports" ? <section className="mt-5"><ReportManager /></section> : null}
       {view === "settings" ? <section className="mt-5"><BusinessSettings /></section> : null}
       {view === "delivery setup" ? <section className="mt-5"><DeliverySetup /></section> : null}
-      {view === "orders" ? <section className="mt-5">
-        <div className="mb-6"><OrderExport /></div>
-        <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">All orders</h2><select aria-label="Filter orders" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-10 rounded-md border border-input bg-background px-2 text-sm"><option value="all">All statuses</option><option value="placed">Waiting</option><option value="out_for_delivery">On the way</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option></select></div>
-        <div className="mt-3 flex flex-col gap-3">{list.filter((o) => filter === "all" || o.status === filter).map((o) => <AdminOrder key={o.id} order={o} drivers={drivers} refresh={refresh} />)}</div>
-        {list.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No orders yet.</p> : null}
-      </section> : null}
       {view === "drivers" ? <section className="mt-5">
         <h2 className="text-lg font-semibold">Approved drivers</h2>
         <p className="text-sm text-muted-foreground">Daily routes use the factory location and each vehicle's saved jar capacity.</p>
@@ -120,31 +135,4 @@ function OwnerDashboard() {
       {view === "customers" ? <section className="mt-5"><h2 className="text-lg font-semibold">Customers with orders</h2><p className="text-sm text-muted-foreground">From the latest 100 orders.</p><ul className="mt-3 space-y-3">{customers.map((o) => <li key={o.customer_id} className="rounded-lg border border-border bg-card p-4"><p className="font-semibold">{o.customer_name}</p><a className="text-sm text-primary" href={`tel:+91${o.phone}`}>{o.phone}</a><p className="text-sm text-muted-foreground">{formatFullAddress(o)}</p><p className="mt-2 text-sm">{list.filter((r) => r.customer_id === o.customer_id).length} orders</p></li>)}</ul></section> : null}
     </div>
   );
-}
-
-function AdminOrder({ order, drivers, refresh }: { order: Order; drivers: Driver[]; refresh: () => Promise<unknown> }) {
-  const [driver, setDriver] = useState(order.driver_id ?? "");
-  const action = useMutation({
-    mutationFn: async (kind: "assign" | "cancel" | "deliver") => {
-      const result = kind === "assign"
-        ? await supabase.rpc("assign_order", driver ? { _id: order.id, _driver: driver } : { _id: order.id })
-        : kind === "cancel" ? await supabase.rpc("admin_cancel_order", { _id: order.id })
-        : await supabase.rpc("mark_delivered", { _id: order.id });
-      if (result.error) throw result.error;
-      if (!result.data) throw new Error("Order already changed");
-    },
-    onSuccess: async () => { await refresh(); toast.success("Order updated."); },
-    onError: () => toast.error("Couldn't update the order. Refresh and try again."),
-  });
-  const open = order.status === "placed" || order.status === "out_for_delivery";
-  return <OrderCard order={order} showCustomer>
-    <p className="w-full text-xs text-muted-foreground">Driver: {drivers.find((d) => d.userId === order.driver_id)?.email ?? (order.driver_id ? "Previously assigned account" : "Waiting for an available driver")}</p>
-    <Button asChild size="sm" variant="outline"><a href={stopNavigationUrl(order)} target="_blank" rel="noreferrer"><Navigation />Open location in Maps</a></Button>
-    {open ? <>
-      {!order.delivery_date ? <><select aria-label={`Assign driver for ${order.customer_name}`} value={driver} onChange={(e) => setDriver(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm"><option value="">Return to waiting</option>{drivers.filter((d) => d.userId).map((d) => <option key={d.email} value={d.userId ?? ""}>{d.email}</option>)}</select>
-      <Button size="sm" disabled={action.isPending} onClick={() => action.mutate("assign")}>Assign driver</Button></> : <p className="w-full text-xs text-muted-foreground">{order.route_id ? `Saved route · Stop ${order.stop_sequence}` : "Queued for daily route preparation"}</p>}
-      <Button size="sm" variant="outline" disabled={action.isPending} onClick={() => action.mutate("cancel")}>Cancel order</Button>
-      {order.status === "out_for_delivery" ? <Button size="sm" variant="secondary" disabled={action.isPending} onClick={() => action.mutate("deliver")}>Delivered &amp; paid</Button> : null}
-    </> : null}
-  </OrderCard>;
 }

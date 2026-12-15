@@ -127,6 +127,13 @@
       "when": 1797335622093,
       "tag": "0017_default_delivery_address_with_locality_and_pin",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797341386280,
+      "tag": "0018_delivery_cycle_dashboard",
+      "breakpoints": true
     }
   ]
 }

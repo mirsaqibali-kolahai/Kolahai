@@ -66,3 +66,48 @@ describe("daily order Excel export", () => {
     expect(row).toEqual(["KB-000008", "Saqib Ali", "9622953994", "House 12, Rajbagh, Srinagar, near Masjid", "Rajbagh", "190008", "Business", "20 L water jar", 4, 396, "Pay on delivery", "Scheduled", "16 December 2026", ""]);
   });
 });
+import { cyclePhase, emptyCycle, formatCountdown, isCycleReadOnly, nextDeliveryDate, pendingDelivery } from "@/lib/delivery-cycles";
+import { exportOrder } from "@/lib/order-export";
+
+describe("delivery cycles on the admin dashboard", () => {
+  // Before the 9 PM cutoff on 15 Dec, the cycle taking orders is the 16 Dec delivery.
+  const active = "2026-12-16";
+  const today = "2026-12-15";
+  it("places an order by its delivery date, not the day it was booked", () => {
+    expect(cyclePhase("2026-12-16", active, today)).toBe("active");
+    expect(cyclePhase("2026-12-18", active, today)).toBe("upcoming");
+  });
+  it("after the cutoff, tomorrow's cycle is closed but still being delivered", () => {
+    expect(cyclePhase("2026-12-16", "2026-12-17", today)).toBe("delivering");
+    expect(isCycleReadOnly("delivering")).toBe(false);
+  });
+  it("keeps cycles whose delivery day is over as read-only records", () => {
+    expect(cyclePhase("2026-12-14", active, today)).toBe("past");
+    expect(isCycleReadOnly("past")).toBe(true);
+    expect(isCycleReadOnly("active")).toBe(false);
+  });
+  it("starts a new cycle with the bookings it already has, never forced to zero", () => {
+    const next = { ...emptyCycle("2026-12-17"), total: 15, confirmed: 15, scheduled: 15, jars: 31 };
+    expect(cyclePhase(next.date, "2026-12-17", today)).toBe("active");
+    expect(next.total).toBe(15);
+    expect(emptyCycle("2026-12-19").total).toBe(0);
+  });
+  it("counts cancelled orders in their cycle but not as pending delivery", () => {
+    const c = { ...emptyCycle(active), total: 30, confirmed: 28, scheduled: 20, onTheWay: 5, delivered: 3, cancelled: 2 };
+    expect(pendingDelivery(c)).toBe(25);
+    expect(c.confirmed + c.cancelled).toBe(c.total);
+  });
+  it("shows the next delivery date as the earliest day with jars still to deliver", () => {
+    const cycles = [{ ...emptyCycle("2026-12-15"), delivered: 4 }, { ...emptyCycle("2026-12-16"), scheduled: 10 }, { ...emptyCycle("2026-12-18"), scheduled: 1 }];
+    expect(nextDeliveryDate(cycles, today, active)).toBe("2026-12-16");
+    expect(nextDeliveryDate([], today, active)).toBe(active);
+  });
+  it("formats the time left until the cutoff", () => {
+    expect(formatCountdown(2 * 3600_000 + 3 * 60_000)).toBe("2 h 3 min");
+    expect(formatCountdown(61_000)).toBe("1 min 1 s");
+    expect(formatCountdown(-5)).toBe("0 s");
+  });
+  it("exports every order of the cycle, cancelled ones last", () => {
+    expect(exportOrder([{ status: "cancelled", n: 1 }, { status: "placed", n: 2 }, { status: "delivered", n: 3 }]).map((o) => o.n)).toEqual([2, 3, 1]);
+  });
+});
