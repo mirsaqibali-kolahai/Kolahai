@@ -18,8 +18,10 @@ import { placeOrder } from "@/lib/orders.functions";
 import { JAR_PRICE_PAISE, MAX_JARS, formatRupees } from "@/lib/pricing";
 import type { Point } from "@/lib/route";
 import { isInSrinagar } from "@/lib/srinagar";
-import { deliverySettingsQuery } from "@/lib/delivery-queries";
-import { formatDeliveryDate, scheduledDeliveryDate } from "@/lib/delivery-planner";
+import { deliveryAvailabilityQuery, deliverySettingsQuery } from "@/lib/delivery-queries";
+import { dayHasRoom, firstDayWithRoom, formatLongDeliveryDate, fullyBookedMessage, localDeliveryDate } from "@/lib/delivery-planner";
+import type { OrderInput } from "@/lib/order-schema";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/order")({
   head: () => ({
@@ -33,7 +35,7 @@ export const Route = createFileRoute("/_authenticated/order")({
     ],
   }),
   beforeLoad: ({ context }) => requireArea(context.queryClient, context.userId, "customer"),
-  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(myProfileQuery(context.userId)), context.queryClient.ensureQueryData(myAddressesQuery(context.userId)), context.queryClient.ensureQueryData(deliverySettingsQuery)]),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(myProfileQuery(context.userId)), context.queryClient.ensureQueryData(myAddressesQuery(context.userId)), context.queryClient.ensureQueryData(deliverySettingsQuery), context.queryClient.ensureQueryData(deliveryAvailabilityQuery)]),
   component: OrderPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
@@ -44,6 +46,10 @@ function OrderPage() {
   const { data: addresses } = useSuspenseQuery(myAddressesQuery(userId));
   const { data: deliverySettings } = useSuspenseQuery(deliverySettingsQuery);
   const { data: profile } = useSuspenseQuery(myProfileQuery(userId));
+  // Remaining places per day, refreshed as other customers book.
+  const { data: days } = useSuspenseQuery({ ...deliveryAvailabilityQuery, refetchInterval: 20_000, refetchOnWindowFocus: true });
+  const [chosenDate, setChosenDate] = useState<string | null>(null);
+  const [review, setReview] = useState<{ mode: "confirm" | "full"; date: string; fullDate: string; input: OrderInput } | null>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const place = useServerFn(placeOrder);
@@ -59,14 +65,26 @@ function OrderPage() {
   const outside = location !== null && !isInSrinagar(location.lat, location.lng);
 
   const mutation = useMutation({
-    mutationFn: place,
-    onSuccess: async (result) => {
+    mutationFn: (variables: { data: OrderInput }) => place(variables),
+    onSuccess: async (result, variables) => {
       if (!result.ok) {
+        if (result.reason === "full" || result.reason === "closed") {
+          // Someone else took the last places, or the cutoff passed: show the customer the fresh choice.
+          setChosenDate(null);
+          const fresh = await queryClient.fetchQuery(deliveryAvailabilityQuery);
+          const input = variables.data;
+          const next = firstDayWithRoom(fresh, input.quantity);
+          const first = fresh[0];
+          if (result.reason === "full" && next && first) {
+            setReview({ mode: "full", date: next.date, fullDate: input.deliveryDate ?? first.date, input });
+            return;
+          }
+        }
         toast.error(result.error);
         return;
       }
-      await queryClient.invalidateQueries({ queryKey: ["orders"] });
-      toast.success(`Order ${result.orderNumber} scheduled. Your delivery date is shown in My orders.`);
+      await Promise.all([queryClient.invalidateQueries({ queryKey: ["orders"] }), queryClient.invalidateQueries({ queryKey: ["delivery-availability"] })]);
+      toast.success(result.deliveryDate ? `Order ${result.orderNumber} confirmed for ${formatLongDeliveryDate(result.deliveryDate)}.` : `Order ${result.orderNumber} scheduled.`);
       await navigate({ to: "/orders" });
     },
     onError: () => toast.error("We couldn't place your order. Please try again."),
@@ -110,8 +128,27 @@ function OrderPage() {
       return;
     }
     setErrors({});
-    mutation.mutate({ data: parsed.data });
+    const first = days[0];
+    const target = days.find((d) => d.date === chosenDate) ?? first;
+    const next = firstDayWithRoom(days, parsed.data.quantity);
+    if (!target || !first || !next) {
+      toast.error("All delivery days this week are fully booked. Please contact Kolahai support.");
+      return;
+    }
+    // The delivery date is always shown and confirmed before the order is sent.
+    setReview(dayHasRoom(target, parsed.data.quantity)
+      ? { mode: "confirm", date: target.date, fullDate: target.date, input: parsed.data }
+      : { mode: "full", date: next.date, fullDate: target.date, input: parsed.data });
   }
+
+  function confirmReview() {
+    if (!review) return;
+    mutation.mutate({ data: { ...review.input, deliveryDate: review.date } });
+    setReview(null);
+  }
+
+  const selectedDay = days.find((d) => d.date === chosenDate && dayHasRoom(d, quantity)) ?? (days[0] && dayHasRoom(days[0], quantity) ? days[0] : null);
+  const nextDay = firstDayWithRoom(days, quantity);
 
   const err = (key: string) =>
     errors[key] ? <p className="mt-1 text-sm text-destructive">{errors[key]}</p> : null;
@@ -123,8 +160,6 @@ function OrderPage() {
         <p className="mt-1 text-muted-foreground">
           {formatRupees(JAR_PRICE_PAISE)} per 20 L jar, delivery included.
         </p>
-        <p className="mt-2 text-sm font-medium text-primary">Delivery: {formatDeliveryDate(scheduledDeliveryDate(new Date(), deliverySettings.cutoff_time.slice(0, 5)))}</p>
-        <p className="mt-1 text-xs text-muted-foreground">Daily cutoff {deliverySettings.cutoff_time.slice(0, 5)} · Srinagar time. Final date confirmed when your order is placed.</p>
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-2xl border border-border bg-card p-4">
@@ -158,6 +193,36 @@ function OrderPage() {
           </Button>
         </div>
       </div>
+
+      <fieldset className="rounded-2xl border border-border bg-card p-4">
+        <legend className="px-1 font-display font-semibold">Delivery day</legend>
+        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Delivery day">
+          {days.slice(0, 3).map((d) => {
+            const room = dayHasRoom(d, quantity);
+            const active = selectedDay?.date === d.date;
+            return (
+              <button
+                key={d.date}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={!room}
+                onClick={() => setChosenDate(d.date)}
+                className={`rounded-xl border px-3 py-2.5 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${active ? "border-primary bg-secondary" : "border-border bg-background hover:border-primary"}`}
+              >
+                <span className="block font-semibold">{formatLongDeliveryDate(d.date).replace(/ \d{4}$/, "")}</span>
+                <span className={`block text-xs ${room ? "text-muted-foreground" : "text-destructive"}`}>
+                  {d.remaining === 0 ? "Fully booked" : !room ? `Only ${d.remaining} jars left` : d.remaining !== null && d.remaining <= 20 ? `${d.remaining} jars left` : "Available"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p data-testid="delivery-summary" className="mt-3 text-sm font-medium text-primary">
+          {selectedDay ? `Delivery on ${formatLongDeliveryDate(selectedDay.date)}` : nextDay && days[0] ? fullyBookedMessage(localDeliveryDate(), days[0].date, nextDay.date).replace(" Would you like to proceed?", "") : "All delivery days this week are fully booked."}
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">Daily cutoff {deliverySettings.cutoff_time.slice(0, 5)} · Srinagar time. You confirm the date before the order is placed.</p>
+      </fieldset>
 
       {addresses.length > 0 ? (
         <div>
@@ -244,6 +309,31 @@ function OrderPage() {
       <Button type="submit" size="lg" className="h-12 rounded-full text-base" disabled={mutation.isPending || outside}>
         {mutation.isPending ? "Placing order…" : "Place order"}
       </Button>
+
+      <AlertDialog open={review !== null} onOpenChange={(open) => { if (!open) setReview(null); }}>
+        <AlertDialogContent>
+          {review ? (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{review.mode === "full" ? "Delivery day fully booked" : "Confirm your order"}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {review.mode === "full"
+                    ? fullyBookedMessage(localDeliveryDate(), review.fullDate, review.date)
+                    : `${review.input.quantity} × 20 L jar · ${formatRupees(review.input.quantity * JAR_PRICE_PAISE)}, paid to the driver at your door.`}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <div className="rounded-xl bg-secondary p-4">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Delivery date</p>
+                <p data-testid="confirm-date" className="font-display text-xl font-bold text-primary">{formatLongDeliveryDate(review.date)}</p>
+              </div>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{review.mode === "full" ? "Cancel and return to ordering" : "Go back"}</AlertDialogCancel>
+                <AlertDialogAction onClick={confirmReview}>{review.mode === "full" ? "Proceed with this delivery date" : "Confirm order"}</AlertDialogAction>
+              </AlertDialogFooter>
+            </>
+          ) : null}
+        </AlertDialogContent>
+      </AlertDialog>
     </form>
   );
 }

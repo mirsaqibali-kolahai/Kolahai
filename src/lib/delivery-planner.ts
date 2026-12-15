@@ -53,3 +53,31 @@ export function distributeRoutes(stops: readonly DeliveryStop[], vehicles: reado
   }
   return { routes: routes.filter((r) => r.stops.length), unassigned: [...remaining.values()].map((s) => s.stop) };
 }
+export interface DayAvailability { date: string; /** Null when no daily limit applies. */ remaining: number | null }
+
+export function dayHasRoom(day: DayAvailability, quantity: number): boolean {
+  return day.remaining === null || day.remaining >= quantity;
+}
+
+/** The first delivery day, in date order, that can still take this many jars. */
+export function firstDayWithRoom(days: readonly DayAvailability[], quantity: number): DayAvailability | null {
+  return days.find((d) => dayHasRoom(d, quantity)) ?? null;
+}
+
+export function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export function formatLongDeliveryDate(date: string): string {
+  return new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/** Wording for a fully booked day; `today` is the Srinagar calendar date. */
+export function fullyBookedMessage(today: string, full: string, next: string): string {
+  if (full === addDays(today, 1) && next === addDays(today, 2)) {
+    return "Tomorrow's delivery slots are fully booked. Delivery is available the day after tomorrow. Would you like to proceed?";
+  }
+  return `Delivery slots for ${formatDeliveryDate(full)} are fully booked. Delivery is available on ${formatDeliveryDate(next)}. Would you like to proceed?`;
+}

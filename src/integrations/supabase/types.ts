@@ -209,14 +209,17 @@ export type Database = {
           customer_name: string
           delivered_at: string | null
           delivery_date: string | null
+          delivery_instructions: string
           driver_id: string | null
           id: string
           landmark: string
           lat: number
           lng: number
+          locality: string
           order_number: string
           paid_at: string | null
           phone: string
+          pin_code: string
           quantity: number
           route_id: string | null
           rzp_order_id: string | null
@@ -233,14 +236,17 @@ export type Database = {
           customer_name: string
           delivered_at?: string | null
           delivery_date?: string | null
+          delivery_instructions?: string
           driver_id?: string | null
           id?: string
           landmark?: string
           lat: number
           lng: number
+          locality?: string
           order_number?: string
           paid_at?: string | null
           phone: string
+          pin_code?: string
           quantity: number
           route_id?: string | null
           rzp_order_id?: string | null
@@ -256,14 +262,17 @@ export type Database = {
           customer_name?: string
           delivered_at?: string | null
           delivery_date?: string | null
+          delivery_instructions?: string
           driver_id?: string | null
           id?: string
           landmark?: string
           lat?: number
           lng?: number
+          locality?: string
           order_number?: string
           paid_at?: string | null
           phone?: string
+          pin_code?: string
           quantity?: number
           route_id?: string | null
           rzp_order_id?: string | null
@@ -397,12 +406,24 @@ export type Database = {
       begin_delivery_batch: { Args: { _date: string }; Returns: string }
       cancel_order: { Args: { _id: string }; Returns: boolean }
       claim_roles: { Args: Record<PropertyKey, never>; Returns: undefined }
+      delivery_availability: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          delivery_date: string
+          remaining_jars: number
+        }[]
+      }
       delivery_available_drivers: {
         Args: Record<PropertyKey, never>
         Returns: {
           email: string
           user_id: string
         }[]
+      }
+      delivery_booked_jars: { Args: { _date: string }; Returns: number }
+      delivery_capacity_jars: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       distance_km: {
         Args: { _lat1: number; _lat2: number; _lng1: number; _lng2: number }
@@ -411,6 +432,10 @@ export type Database = {
       finish_delivery_batch: {
         Args: { _date: string; _routes: Json; _token: string }
         Returns: number
+      }
+      first_open_delivery_date: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       has_role: {
         Args: {
@@ -427,6 +452,14 @@ export type Database = {
         }[]
       }
       mark_delivered: { Args: { _id: string }; Returns: boolean }
+      my_cancellable_order_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      order_cancellation_open: {
+        Args: { _delivery_date: string }
+        Returns: boolean
+      }
       publish_water_quality_report: { Args: { _id: string }; Returns: boolean }
       remove_driver: { Args: { _email: string }; Returns: undefined }
       save_business_settings: {

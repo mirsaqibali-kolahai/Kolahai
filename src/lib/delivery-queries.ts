@@ -21,3 +21,9 @@ export const savedDriverRoutesQuery = (userId: string) => queryOptions({ queryKe
   if (error) throw error;
   return data;
 } });
+export const deliveryAvailabilityQuery = queryOptions({ queryKey: ["delivery-availability"], staleTime: 0, queryFn: async () => {
+  // Dates and remaining jars come from the database clock, never the device clock.
+  const { data, error } = await supabase.rpc("delivery_availability");
+  if (error) throw error;
+  return data.map((d) => ({ date: d.delivery_date, remaining: (d.remaining_jars as number | null) ?? null }));
+} });

@@ -4,7 +4,9 @@ import { orderInputSchema } from "./order-schema";
 import { JAR_PRICE_PAISE, orderTotalPaise } from "./pricing";
 import { isInSrinagar } from "./srinagar";
 
-type PlaceOrderResult = { ok: true; orderId: string; orderNumber: string } | { ok: false; error: string };
+type PlaceOrderResult =
+  | { ok: true; orderId: string; orderNumber: string; deliveryDate: string | null }
+  | { ok: false; error: string; reason?: "full" | "closed" };
 
 export const placeOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -35,12 +37,16 @@ export const placeOrder = createServerFn({ method: "POST" })
         unit_price_paise: JAR_PRICE_PAISE,
         total_paise: orderTotalPaise(data.quantity),
         status: "placed",
+        // The scheduling trigger validates this day against the cutoff and remaining capacity under a lock.
+        ...(data.deliveryDate ? { delivery_date: data.deliveryDate } : {}),
       })
-      .select("id,order_number")
+      .select("id,order_number,delivery_date")
       .single();
+    if (error?.message.includes("DELIVERY_DATE_FULL")) return { ok: false, reason: "full", error: "That delivery day has just been fully booked." };
+    if (error?.message.includes("DELIVERY_DATE_CLOSED")) return { ok: false, reason: "closed", error: "Ordering for that delivery day has closed. Please check the new delivery date and confirm again." };
     if (error || !row) {
       console.error("placeOrder failed", error);
       return { ok: false, error: "We couldn't save your order. Please try again." };
     }
-    return { ok: true, orderId: row.id, orderNumber: row.order_number };
+    return { ok: true, orderId: row.id, orderNumber: row.order_number, deliveryDate: row.delivery_date };
   });

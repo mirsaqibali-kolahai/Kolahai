@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { allOrdersQuery, driversQuery, type Driver } from "@/lib/order-queries";
 import { formatRupees } from "@/lib/pricing";
 import { requireArea } from "@/lib/role-guard";
+import { OrderExport } from "@/components/order-export";
 import { DeliverySetup } from "@/components/delivery-setup";
 import { BusinessSettings, ReportManager } from "@/components/business-admin";
 import { useServerFn } from "@tanstack/react-start";
@@ -102,6 +103,7 @@ function OwnerDashboard() {
       {view === "settings" ? <section className="mt-5"><BusinessSettings /></section> : null}
       {view === "delivery setup" ? <section className="mt-5"><DeliverySetup /></section> : null}
       {view === "orders" ? <section className="mt-5">
+        <div className="mb-6"><OrderExport /></div>
         <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">All orders</h2><select aria-label="Filter orders" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-10 rounded-md border border-input bg-background px-2 text-sm"><option value="all">All statuses</option><option value="placed">Waiting</option><option value="out_for_delivery">On the way</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option></select></div>
         <div className="mt-3 flex flex-col gap-3">{list.filter((o) => filter === "all" || o.status === filter).map((o) => <AdminOrder key={o.id} order={o} drivers={drivers} refresh={refresh} />)}</div>
         {list.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No orders yet.</p> : null}

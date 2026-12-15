@@ -61,3 +61,18 @@ export const driversQuery = queryOptions({
     return data.map((d) => ({ email: d.email, userId: (d.user_id as string | null) ?? null }));
   },
 });
+
+export const CANCELLATION_CLOSED_MESSAGE =
+  "Order cancellation is no longer available because the daily order cutoff time has passed. Please contact Kolahai Blu support for assistance.";
+
+/** Orders the database still allows this customer to cancel, judged by server time. */
+export const cancellableOrderIdsQuery = (userId: string) =>
+  queryOptions({
+    queryKey: ["orders", "cancellable", userId],
+    staleTime: 0,
+    queryFn: async (): Promise<string[]> => {
+      const { data, error } = await supabase.rpc("my_cancellable_order_ids");
+      if (error) throw error;
+      return data;
+    },
+  });

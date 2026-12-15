@@ -38,3 +38,31 @@ describe("saved factory-start route planning", () => {
     expect(distributeRoutes(stops.slice(0, 1), [{ id: "a", capacity: 10 }], [[null, null], [null, null]]).unassigned[0]?.id).toBe("1");
   });
 });
+import { dayHasRoom, firstDayWithRoom, fullyBookedMessage } from "@/lib/delivery-planner";
+import { exportFileName, exportRow, EXPORT_HEADERS } from "@/lib/order-export";
+
+describe("delivery day capacity", () => {
+  const days = [{ date: "2026-12-16", remaining: 3 }, { date: "2026-12-17", remaining: 256 }];
+  it("offers tomorrow while it has room for the order", () => {
+    expect(firstDayWithRoom(days, 3)?.date).toBe("2026-12-16");
+  });
+  it("moves an order that does not fit tomorrow to the day after", () => {
+    expect(dayHasRoom({ date: "2026-12-16", remaining: 0 }, 1)).toBe(false);
+    expect(firstDayWithRoom(days, 4)?.date).toBe("2026-12-17");
+  });
+  it("shows the owner's fully booked notice", () => {
+    expect(fullyBookedMessage("2026-12-15", "2026-12-16", "2026-12-17")).toBe("Tomorrow's delivery slots are fully booked. Delivery is available the day after tomorrow. Would you like to proceed?");
+  });
+});
+
+describe("daily order Excel export", () => {
+  it("names the file after the delivery date", () => {
+    expect(exportFileName("2026-12-16")).toBe("Kolahai_Orders_16_December_2026.xlsx");
+  });
+  it("writes one row with the 14 requested columns", () => {
+    const row = exportRow({ order_number: "KB-000008", customer_name: "Saqib Ali", phone: "9622953994", address: "House 12, Rajbagh, Srinagar", landmark: "Masjid", quantity: 4, total_paise: 39600, status: "placed", delivery_date: "2026-12-16" }, "business");
+    expect(row).toHaveLength(EXPORT_HEADERS.length);
+    expect(EXPORT_HEADERS).toHaveLength(14);
+    expect(row).toEqual(["KB-000008", "Saqib Ali", "9622953994", "House 12, Rajbagh, Srinagar, near Masjid", "", "", "Business", "20 L water jar", 4, 396, "Pay on delivery", "Scheduled", "16 December 2026", ""]);
+  });
+});

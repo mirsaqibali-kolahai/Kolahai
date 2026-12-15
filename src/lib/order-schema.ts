@@ -12,6 +12,8 @@ export const orderInputSchema = z.object({
   quantity: z.number().int().min(1).max(MAX_JARS),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
+  /** The delivery day the customer confirmed; the database re-checks it. */
+  deliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
 export type OrderInput = z.infer<typeof orderInputSchema>;

@@ -6,7 +6,7 @@ import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { requireArea } from "@/lib/role-guard";
-import { myOrdersQuery } from "@/lib/order-queries";
+import { CANCELLATION_CLOSED_MESSAGE, cancellableOrderIdsQuery, myOrdersQuery } from "@/lib/order-queries";
 
 export const Route = createFileRoute("/_authenticated/orders")({
   head: () => ({
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/_authenticated/orders")({
     ],
   }),
   beforeLoad: ({ context }) => requireArea(context.queryClient, context.userId, "customer"),
-  loader: ({ context }) => context.queryClient.ensureQueryData(myOrdersQuery(context.userId)),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(myOrdersQuery(context.userId)), context.queryClient.ensureQueryData(cancellableOrderIdsQuery(context.userId))]),
   component: OrdersPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
@@ -29,12 +29,14 @@ export const Route = createFileRoute("/_authenticated/orders")({
 function OrdersPage() {
   const { userId } = Route.useRouteContext();
   const { data: orders } = useSuspenseQuery(myOrdersQuery(userId));
+  // Rechecked every minute against server time so the option disappears once the cutoff passes.
+  const { data: cancellable } = useSuspenseQuery({ ...cancellableOrderIdsQuery(userId), refetchInterval: 60_000 });
   const queryClient = useQueryClient();
 
   const cancel = useMutation({
     mutationFn: async (id: string) => {
       const { data, error } = await supabase.rpc("cancel_order", { _id: id });
-      if (error) throw error;
+      if (error) throw new Error(error.message);
       return data;
     },
     onSuccess: async (done) => {
@@ -42,7 +44,10 @@ function OrdersPage() {
       if (done) toast.success("Order cancelled.");
       else toast.error("A driver has already taken this order.");
     },
-    onError: () => toast.error("Couldn't cancel. Please try again."),
+    onError: async (e) => {
+      await queryClient.invalidateQueries({ queryKey: ["orders"] });
+      toast.error(e.message.includes("cutoff time has passed") ? CANCELLATION_CLOSED_MESSAGE : "Couldn't cancel. Please try again.");
+    },
   });
 
   return (
@@ -59,7 +64,7 @@ function OrdersPage() {
         <div className="mt-5 flex flex-col gap-3">
           {orders.map((o) => (
             <OrderCard key={o.id} order={o}>
-              {o.status === "placed" ? (
+              {o.status !== "placed" ? null : cancellable.includes(o.id) ? (
                 <Button
                   variant="outline"
                   size="sm"
@@ -68,7 +73,9 @@ function OrdersPage() {
                 >
                   Cancel order
                 </Button>
-              ) : null}
+              ) : (
+                <p className="text-sm text-muted-foreground">{CANCELLATION_CLOSED_MESSAGE}</p>
+              )}
             </OrderCard>
           ))}
         </div>
