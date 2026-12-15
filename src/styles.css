@@ -35,6 +35,14 @@
   --color-primary-deep: var(--primary-deep);
   --color-success: var(--success);
   --color-water: var(--water);
+  --color-sky: var(--sky);
+  --color-ice: var(--ice);
+  --color-sun: var(--sun);
+  --color-sun-foreground: var(--sun-foreground);
+  --color-sun-soft: var(--sun-soft);
+  --color-navy: var(--navy);
+  --color-success-soft: var(--success-soft);
+  --color-danger-soft: var(--danger-soft);
   --color-facility-foreground: var(--facility-foreground);
   --color-facility-muted: var(--facility-muted);
   --color-facility-line: var(--facility-line);
@@ -90,26 +98,27 @@
   --provider-foreground: oklch(0.24 0 0);
   --provider-border: oklch(0.57 0 0);
   --provider-hover: oklch(0.96 0 0);
-  --radius: 0.875rem;
-  --background: oklch(0.976 0.008 236.6);
-  --foreground: oklch(0.22 0.05 245);
+  --radius: 1rem;
+  /* Kolahai Blu palette: ocean #087ECA, sky #45C5ED, ice #DFF6FF, sun #FFD54A, navy text. */
+  --background: oklch(0.983 0.01 228.9);
+  --foreground: oklch(0.281 0.069 252.3);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.05 245);
+  --card-foreground: oklch(0.281 0.069 252.3);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.05 245);
-  --primary: oklch(0.352 0.083 253.2);
-  --primary-foreground: oklch(0.99 0.004 236);
-  --secondary: oklch(0.94 0.025 235);
-  --secondary-foreground: oklch(0.3 0.08 245);
-  --muted: oklch(0.955 0.015 220);
-  --muted-foreground: oklch(0.48 0.04 245);
-  --accent: oklch(0.95 0.03 230);
-  --accent-foreground: oklch(0.3 0.1 250);
+  --popover-foreground: oklch(0.281 0.069 252.3);
+  --primary: oklch(0.576 0.147 246.5);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.959 0.027 223.2);
+  --secondary-foreground: oklch(0.42 0.12 248);
+  --muted: oklch(0.966 0.014 228);
+  --muted-foreground: oklch(0.47 0.05 250);
+  --accent: oklch(0.959 0.027 223.2);
+  --accent-foreground: oklch(0.42 0.12 248);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.9 0.025 225);
-  --input: oklch(0.86 0.03 225);
-  --ring: oklch(0.701 0.105 234.4);
+  --border: oklch(0.92 0.028 225);
+  --input: oklch(0.87 0.04 228);
+  --ring: oklch(0.77 0.123 222.9);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -123,16 +132,27 @@
   --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
   --sidebar-border: oklch(0.929 0.013 255.508);
   --sidebar-ring: oklch(0.704 0.04 256.788);
-  --primary-deep: oklch(0.27 0.07 255);
-  --water: oklch(0.701 0.105 234.4);
-  --success: oklch(0.55 0.13 155);
-  --gradient-lake: linear-gradient(160deg, var(--primary-deep), var(--primary) 60%, var(--water));
-  --shadow-float: 0 18px 40px -18px color-mix(in oklab, var(--primary) 45%, transparent);
+  --primary-deep: oklch(0.476 0.124 247.5);
+  --navy: oklch(0.281 0.069 252.3);
+  --water: oklch(0.77 0.123 222.9);
+  --sky: oklch(0.77 0.123 222.9);
+  --ice: oklch(0.959 0.027 223.2);
+  --sun: oklch(0.886 0.157 91.7);
+  --sun-foreground: oklch(0.281 0.069 252.3);
+  --sun-soft: oklch(0.97 0.06 95);
+  --success: oklch(0.56 0.14 155);
+  --success-soft: oklch(0.95 0.05 155);
+  --danger-soft: oklch(0.96 0.03 25);
+  --gradient-lake: linear-gradient(135deg, var(--primary-deep), var(--primary) 45%, var(--sky));
+  --gradient-ice: linear-gradient(160deg, var(--ice), var(--card) 70%);
+  --gradient-sun: linear-gradient(135deg, oklch(0.93 0.13 95), var(--sun));
+  --shadow-float: 0 22px 44px -20px color-mix(in oklab, var(--primary) 55%, transparent);
+  --shadow-card: 0 10px 30px -18px color-mix(in oklab, var(--primary) 45%, transparent);
   /* The facility panel keeps the same navy surface in light and dark mode, so its values are
      fixed here instead of pointing at --primary, which flips to a light colour in .dark. */
-  --facility-deep: oklch(0.24 0.06 255);
-  --facility-mid: oklch(0.33 0.078 253);
-  --facility-lift: oklch(0.44 0.095 240);
+  --facility-deep: oklch(0.281 0.069 252.3);
+  --facility-mid: oklch(0.42 0.12 249);
+  --facility-lift: oklch(0.576 0.147 246.5);
   --gradient-facility: linear-gradient(150deg, var(--facility-deep), var(--facility-mid) 55%, var(--facility-lift));
   --facility-foreground: oklch(0.99 0.004 236);
   --facility-muted: oklch(0.86 0.028 235);
@@ -183,6 +203,8 @@
 
   body {
     background-color: var(--color-background);
+    background-image: linear-gradient(180deg, var(--ice), var(--background) 28rem);
+    background-repeat: no-repeat;
     color: var(--color-foreground);
     font-family: var(--font-sans);
   }
@@ -201,6 +223,18 @@
 
 @utility shadow-float {
   box-shadow: var(--shadow-float);
+}
+
+@utility shadow-card {
+  box-shadow: var(--shadow-card);
+}
+
+@utility bg-ice-fade {
+  background-image: var(--gradient-ice);
+}
+
+@utility bg-sun-fade {
+  background-image: var(--gradient-sun);
 }
 
 @utility bg-facility {

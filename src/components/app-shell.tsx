@@ -1,15 +1,26 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ClipboardList, Droplets, Home, MapPin } from "lucide-react";
+import { ClipboardList, Droplets, Home, LogOut, MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { JarMark } from "@/components/brand";
+import { BrandName, JarMark } from "@/components/brand";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { ROLE_HOME } from "@/lib/roles";
 
 const tabClass =
-  "flex min-w-0 flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium text-muted-foreground data-[status=active]:text-primary";
+  "group flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-semibold text-muted-foreground data-[status=active]:text-primary";
+const tabIcon =
+  "flex h-8 w-14 items-center justify-center rounded-full transition-colors group-data-[status=active]:bg-secondary [&_svg]:size-5";
+const topLink =
+  "flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-primary data-[status=active]:bg-secondary data-[status=active]:text-primary [&_svg]:size-4";
+
+const CUSTOMER_NAV = [
+  { to: "/dashboard", label: "Home", icon: Home },
+  { to: "/order", label: "Book", icon: Droplets },
+  { to: "/orders", label: "My orders", icon: ClipboardList },
+  { to: "/addresses", label: "Addresses", icon: MapPin },
+] as const;
 
 const ROLE_LABEL = { admin: "Admin", driver: "Driver", customer: null } as const;
 
@@ -28,50 +39,64 @@ export function AppShell({ children }: { children: ReactNode }) {
     await navigate({ to: "/", replace: true });
   }
 
+  // Customers get a wide shopping layout; staff screens keep their compact single column.
+  const customer = role === "customer";
+  const width = customer ? "max-w-5xl" : "max-w-lg";
+
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col bg-background">
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
-        <Link to={role ? ROLE_HOME[role] : "/"} className="flex min-w-0 items-center gap-2">
-          <JarMark className="size-9 shrink-0" />
-          <span className="truncate font-display text-xl font-bold tracking-tight">Kolahai</span>
-          {label ? (
-            <span className="shrink-0 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">
-              {label}
-            </span>
-          ) : null}
-        </Link>
-        {isLoading ? null : user ? (
-          <Button variant="ghost" size="sm" onClick={handleSignOut}>
-            Sign out
-          </Button>
-        ) : (
-          <Button asChild size="sm" variant="outline">
-            <Link to="/">Home</Link>
-          </Button>
-        )}
+    <div className="flex min-h-svh w-full flex-col">
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-card/90 backdrop-blur">
+        <div className={`mx-auto grid w-full ${width} grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 sm:px-6`}>
+          <Link to={role ? ROLE_HOME[role] : "/"} className="flex min-w-0 items-center gap-2.5">
+            <JarMark className="size-9 shrink-0" />
+            <BrandName />
+            {label ? (
+              <span className="shrink-0 rounded-full bg-sun px-2.5 py-0.5 text-xs font-bold text-sun-foreground">
+                {label}
+              </span>
+            ) : null}
+          </Link>
+          <div className="flex shrink-0 items-center gap-1">
+            {customer ? (
+              <nav aria-label="Main menu" className="mr-2 hidden items-center gap-1 md:flex">
+                {CUSTOMER_NAV.map((item) => (
+                  <Link key={item.to} to={item.to} className={topLink}>
+                    <item.icon />
+                    {item.label}
+                  </Link>
+                ))}
+              </nav>
+            ) : null}
+            {isLoading ? null : user ? (
+              <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground" onClick={handleSignOut}>
+                <LogOut />
+                Sign out
+              </Button>
+            ) : (
+              <Button asChild size="sm" variant="secondary" className="rounded-full">
+                <Link to="/">
+                  <Home />
+                  Home
+                </Link>
+              </Button>
+            )}
+          </div>
+        </div>
       </header>
-      <main className={role === "customer" ? "flex-1 px-4 pb-28" : "flex-1 px-4 pb-10"}>{children}</main>
-      {role === "customer" ? (
+      <main className={`mx-auto w-full ${width} flex-1 px-4 pt-3 sm:px-6 ${customer ? "pb-28 md:pb-14" : "pb-10"}`}>{children}</main>
+      {customer ? (
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-lg border-t border-border bg-card/95 px-2 backdrop-blur"
+          className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border/70 bg-card/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-float backdrop-blur md:hidden"
         >
-          <Link to="/dashboard" className={tabClass}>
-            <Home className="size-5" />
-            Home
-          </Link>
-          <Link to="/order" className={tabClass}>
-            <Droplets className="size-5" />
-            Book
-          </Link>
-          <Link to="/orders" className={tabClass}>
-            <ClipboardList className="size-5" />
-            My orders
-          </Link>
-          <Link to="/addresses" className={tabClass}>
-            <MapPin className="size-5" />
-            Addresses
-          </Link>
+          {CUSTOMER_NAV.map((item) => (
+            <Link key={item.to} to={item.to} className={tabClass}>
+              <span className={tabIcon}>
+                <item.icon />
+              </span>
+              {item.label}
+            </Link>
+          ))}
         </nav>
       ) : null}
     </div>

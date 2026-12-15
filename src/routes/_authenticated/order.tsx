@@ -1,8 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { LocateFixed, MapPin, Minus, Plus } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { CalendarDays, Check, CircleCheck, Droplets, LocateFixed, MapPin, Pencil, ReceiptText, Recycle, UserRound, Wallet, type LucideIcon } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { JarImage } from "@/components/jar-image";
+import { QuantityStepper } from "@/components/product-card";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,14 +31,23 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 export const Route = createFileRoute("/_authenticated/order")({
   head: () => ({
     meta: [
-      { title: "Book a water jar — Kolahai" },
+      { title: "Book a water jar — Kolahai Blu" },
       { name: "description", content: "Book a 20 litre water jar for delivery in Srinagar." },
-      { property: "og:title", content: "Book a water jar — Kolahai" },
+      { property: "og:title", content: "Book a water jar — Kolahai Blu" },
       { property: "og:description", content: "Book a 20 litre water jar for delivery in Srinagar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  // Display-only starting choice carried from a product card; the form and the server still decide everything.
+  validateSearch: (search: Record<string, unknown>): { kind?: "refill" | "new"; qty?: number } => {
+    const kind = search["kind"];
+    const qty = Number(search["qty"]);
+    return {
+      ...(kind === "refill" || kind === "new" ? { kind } : {}),
+      ...(Number.isInteger(qty) && qty >= 1 && qty <= MAX_JARS ? { qty } : {}),
+    };
+  },
   beforeLoad: ({ context }) => requireArea(context.queryClient, context.userId, "customer"),
   loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(myProfileQuery(context.userId)), context.queryClient.ensureQueryData(myAddressesQuery(context.userId)), context.queryClient.ensureQueryData(deliverySettingsQuery), context.queryClient.ensureQueryData(deliveryAvailabilityQuery), context.queryClient.ensureQueryData(myOrdersQuery(context.userId))]),
   component: OrderPage,
@@ -46,16 +57,25 @@ export const Route = createFileRoute("/_authenticated/order")({
 
 function Stepper({ title, hint, value, min, max, onChange, fewer, more, testId }: { title: string; hint: string; value: number; min: number; max: number; onChange: (n: number) => void; fewer: string; more: string; testId: string }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-2xl border border-border bg-card p-4">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-2xl bg-secondary/60 p-3.5">
       <div className="min-w-0">
-        <p className="font-display font-semibold">{title}</p>
-        <p className="text-sm text-muted-foreground">{hint}</p>
+        <p className="font-display font-bold">{title}</p>
+        <p className="text-xs text-muted-foreground sm:text-sm">{hint}</p>
       </div>
-      <div className="flex items-center gap-3">
-        <Button type="button" variant="outline" size="icon" aria-label={fewer} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}><Minus /></Button>
-        <span data-testid={testId} className="w-6 text-center font-display text-2xl font-bold">{value}</span>
-        <Button type="button" variant="outline" size="icon" aria-label={more} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}><Plus /></Button>
-      </div>
+      <QuantityStepper value={value} min={min} max={max} onChange={onChange} fewer={fewer} more={more} testId={testId} />
+    </div>
+  );
+}
+
+/** One step of the order, as a card with a coloured icon heading. */
+function Section({ icon: Icon, tone, title, children }: { icon: LucideIcon; tone: string; title: string; children: ReactNode }) {
+  return (
+    <div className="rounded-3xl bg-card p-4 shadow-card sm:p-5">
+      <p aria-hidden="true" className="mb-4 flex items-center gap-3 font-display text-lg font-bold">
+        <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${tone}`}><Icon className="size-5" /></span>
+        {title}
+      </p>
+      {children}
     </div>
   );
 }
@@ -72,8 +92,8 @@ function PriceBreakdown({ quantity, newJars, newJarPrice }: { quantity: number; 
         <dt>New {newJars === 1 ? "jar" : "jars"} · {newJars} × {formatRupees(newJarPrice)}</dt>
         <dd className="text-right font-medium">{formatRupees(jars)}</dd>
       </> : null}
-      <dt className="mt-1 border-t border-border pt-2 font-semibold">Total</dt>
-      <dd className="mt-1 border-t border-border pt-2 text-right font-display text-lg font-bold text-primary">{formatRupees(water + jars)}</dd>
+      <dt className="mt-1 border-t border-dashed border-input pt-2 font-bold">Total</dt>
+      <dd className="mt-1 border-t border-dashed border-input pt-2 text-right font-display text-lg font-extrabold text-primary">{formatRupees(water + jars)}</dd>
     </dl>
   );
 }
@@ -83,11 +103,11 @@ function ReviewJars({ quantity, newJars, newJarPrice }: { quantity: number; newJ
   const { reminder, newJarNote } = jarReminder(counts);
   return (
     <>
-      <div className="rounded-xl border border-border p-4">
-        <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">{newJars === 0 ? "Water refill" : refillCount(counts) === 0 ? "Water with new jar" : "Water with new jar + refills"}</p>
+      <div className="rounded-2xl bg-secondary/60 p-4">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-primary">{newJars === 0 ? "Water refill" : refillCount(counts) === 0 ? "Water with new jar" : "Water with new jar + refills"}</p>
         <PriceBreakdown quantity={quantity} newJars={newJars} newJarPrice={newJarPrice} />
       </div>
-      <div data-testid="jar-reminder" className="rounded-xl border border-primary/30 bg-secondary p-4 text-sm">
+      <div data-testid="jar-reminder" className="rounded-2xl bg-sun-soft p-4 text-sm">
         {reminder ? <p className="font-medium">{reminder}</p> : null}
         {reminder ? <p className="mt-1">Empty jars to keep ready: <strong>{refillCount(counts)}</strong></p> : null}
         {newJarNote ? <p className={reminder ? "mt-2" : "font-medium"}>{newJarNote}</p> : null}
@@ -114,10 +134,11 @@ function OrderPage() {
   const canBuyJar = newJarPrice > 0;
   const returning = pastOrders.some((o) => o.status !== "cancelled");
   // Returning customers start on a refill; a first-time customer chooses, so a jar is never charged by default.
-  const [choice, setChoice] = useState<"refill" | "new" | null>(returning ? "refill" : null);
+  const search = Route.useSearch();
+  const [choice, setChoice] = useState<"refill" | "new" | null>(search.kind ?? (returning ? "refill" : null));
   const kind = canBuyJar ? choice : "refill";
-  const [refillQty, setRefillQty] = useState(1);
-  const [newQty, setNewQty] = useState(1);
+  const [refillQty, setRefillQty] = useState(search.qty ?? 1);
+  const [newQty, setNewQty] = useState(search.qty ?? 1);
   const [extraRefills, setExtraRefills] = useState(0);
   const newJars = kind === "new" ? newQty : 0;
   const quantity = kind === "new" ? newQty + extraRefills : refillQty;
@@ -251,21 +272,31 @@ function OrderPage() {
   const nextDay = firstDayWithRoom(days, quantity);
 
   const err = (key: string) =>
-    errors[key] ? <p className="mt-1 text-sm text-destructive">{errors[key]}</p> : null;
+    errors[key] ? <p className="mt-1.5 rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">{errors[key]}</p> : null;
+
+  const optionClass = (on: boolean) =>
+    `relative cursor-pointer rounded-2xl border-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${on ? "border-primary bg-secondary" : "border-transparent bg-secondary/50 hover:border-sky"}`;
+  const tick = <span aria-hidden="true" className="absolute top-2.5 right-2.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="size-3.5" /></span>;
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5 pt-2" noValidate>
-      <div>
-        <h1 className="text-3xl font-bold">Book a jar</h1>
-        <p className="mt-1 text-muted-foreground">
-          {formatRupees(JAR_PRICE_PAISE)} per 20 L jar of water, delivery included.
-        </p>
+    <form onSubmit={submit} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]" noValidate>
+      <div className="flex min-w-0 flex-col gap-4">
+      <div className="bg-lake shadow-float relative isolate grid grid-cols-[minmax(0,1fr)_auto] items-end overflow-hidden rounded-[2rem] text-primary-foreground">
+        <div aria-hidden="true" className="absolute -right-10 -bottom-20 -z-10 size-52 rounded-full bg-primary-foreground/20" />
+        <div className="px-5 py-5 sm:px-7 sm:py-6">
+          <h1 className="text-3xl font-extrabold">Book a jar</h1>
+          <p className="mt-1 text-sm font-medium opacity-95 sm:text-base">
+            {formatRupees(JAR_PRICE_PAISE)} per 20 L jar of water, delivery included.
+          </p>
+        </div>
+        <JarImage eager className="mr-4 h-28 w-auto sm:mr-8 sm:h-32" />
       </div>
 
       {canBuyJar ? (
-        <fieldset id="order-kind" className="rounded-2xl border border-border bg-card p-4">
-          <legend className="px-1 font-display font-semibold">What do you need?</legend>
-          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Order type">
+        <Section icon={Droplets} tone="bg-primary text-primary-foreground" title="What do you need?">
+        <fieldset id="order-kind">
+          <legend className="sr-only">What do you need?</legend>
+          <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Order type">
             {([
               { id: "refill", title: "Water Refill", price: `${formatRupees(JAR_PRICE_PAISE)} per jar`, text: "I already have a 20 L jar. I will return one empty jar for every refill." },
               { id: "new", title: "Water with New Jar", price: `${formatRupees(JAR_PRICE_PAISE)} water + ${formatRupees(newJarPrice)} per new jar`, text: "I do not have a 20 L jar. Bring a new jar filled with water." },
@@ -276,31 +307,44 @@ function OrderPage() {
                 role="radio"
                 aria-checked={kind === o.id}
                 onClick={() => { setChoice(o.id); clearError("kind"); }}
-                className={`rounded-xl border px-3 py-3 text-left transition-colors ${kind === o.id ? "border-primary bg-secondary ring-1 ring-primary" : "border-border bg-background hover:border-primary"}`}
+                className={`grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 p-3 ${optionClass(kind === o.id)}`}
               >
-                <span className="block font-display font-semibold">{o.title}</span>
-                <span className="block text-sm font-medium text-primary">{o.price}</span>
-                <span className="mt-1 block text-sm text-muted-foreground">{o.text}</span>
+                <span className={`flex h-20 w-16 items-end justify-center overflow-hidden rounded-xl pt-2 ${o.id === "new" ? "bg-sun-fade" : "bg-card"}`}>
+                  <JarImage className="h-16 w-auto drop-shadow-none" />
+                </span>
+                <span className="min-w-0 pr-5">
+                  <span className="block font-display font-bold">{o.title}</span>
+                  <span className="block text-sm font-bold text-primary">{o.price}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">{o.text}</span>
+                </span>
+                {kind === o.id ? tick : null}
               </button>
             ))}
           </div>
           {err("kind")}
         </fieldset>
+        </Section>
       ) : null}
 
-      {kind === "refill" ? (
-        <Stepper title="How many refills?" hint={`Up to ${MAX_JARS} per order · one empty jar back for each`} value={refillQty} min={1} max={MAX_JARS} onChange={setRefillQty} fewer="Fewer jars" more="More jars" testId="quantity" />
-      ) : null}
-      {kind === "new" ? (
-        <>
-          <Stepper title="New jars with water" hint={`${formatRupees(JAR_PRICE_PAISE + newJarPrice)} each · no empty jar needed`} value={newQty} min={1} max={MAX_JARS - extraRefills} onChange={setNewQty} fewer="Fewer new jars" more="More new jars" testId="new-jars" />
-          <Stepper title="Refills for jars you already have" hint={`${formatRupees(JAR_PRICE_PAISE)} each · optional`} value={extraRefills} min={0} max={MAX_JARS - newQty} onChange={setExtraRefills} fewer="Fewer refills" more="More refills" testId="extra-refills" />
-        </>
+      {kind ? (
+        <Section icon={Recycle} tone="bg-sky text-navy" title="How many jars?">
+          <div className="flex flex-col gap-3">
+            {kind === "refill" ? (
+              <Stepper title="How many refills?" hint={`Up to ${MAX_JARS} per order · one empty jar back for each`} value={refillQty} min={1} max={MAX_JARS} onChange={setRefillQty} fewer="Fewer jars" more="More jars" testId="quantity" />
+            ) : (
+              <>
+                <Stepper title="New jars with water" hint={`${formatRupees(JAR_PRICE_PAISE + newJarPrice)} each · no empty jar needed`} value={newQty} min={1} max={MAX_JARS - extraRefills} onChange={setNewQty} fewer="Fewer new jars" more="More new jars" testId="new-jars" />
+                <Stepper title="Refills for jars you already have" hint={`${formatRupees(JAR_PRICE_PAISE)} each · optional`} value={extraRefills} min={0} max={MAX_JARS - newQty} onChange={setExtraRefills} fewer="Fewer refills" more="More refills" testId="extra-refills" />
+              </>
+            )}
+          </div>
+        </Section>
       ) : null}
 
-      <fieldset className="rounded-2xl border border-border bg-card p-4">
-        <legend className="px-1 font-display font-semibold">Delivery day</legend>
-        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Delivery day">
+      <Section icon={CalendarDays} tone="bg-sun text-sun-foreground" title="Delivery day">
+      <fieldset>
+        <legend className="sr-only">Delivery day</legend>
+        <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Delivery day">
           {days.slice(0, 3).map((d) => {
             const room = dayHasRoom(d, quantity);
             const active = selectedDay?.date === d.date;
@@ -312,22 +356,27 @@ function OrderPage() {
                 aria-checked={active}
                 disabled={!room}
                 onClick={() => setChosenDate(d.date)}
-                className={`rounded-xl border px-3 py-2.5 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${active ? "border-primary bg-secondary" : "border-border bg-background hover:border-primary"}`}
+                className={`px-3.5 py-3 text-sm ${optionClass(active)}`}
               >
-                <span className="block font-semibold">{formatLongDeliveryDate(d.date).replace(/ \d{4}$/, "")}</span>
-                <span className={`block text-xs ${room ? "text-muted-foreground" : "text-destructive"}`}>
+                <span className="block pr-5 font-bold">{formatLongDeliveryDate(d.date).replace(/ \d{4}$/, "")}</span>
+                <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${room ? "bg-success-soft text-success" : "bg-danger-soft text-destructive"}`}>
                   {d.remaining === 0 ? "Fully booked" : !room ? `Only ${d.remaining} jars left` : d.remaining !== null && d.remaining <= 20 ? `${d.remaining} jars left` : "Available"}
                 </span>
+                {active ? tick : null}
               </button>
             );
           })}
         </div>
-        <p data-testid="delivery-summary" className="mt-3 text-sm font-medium text-primary">
-          {selectedDay ? `Delivery on ${formatLongDeliveryDate(selectedDay.date)}` : nextDay && days[0] ? fullyBookedMessage(localDeliveryDate(), days[0].date, nextDay.date).replace(" Would you like to proceed?", "") : "All delivery days this week are fully booked."}
+        <p data-testid="delivery-summary" className="mt-3 flex items-start gap-2 text-sm font-bold text-primary">
+          <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{selectedDay ? `Delivery on ${formatLongDeliveryDate(selectedDay.date)}` : nextDay && days[0] ? fullyBookedMessage(localDeliveryDate(), days[0].date, nextDay.date).replace(" Would you like to proceed?", "") : "All delivery days this week are fully booked."}</span>
         </p>
         <p className="mt-1 text-xs text-muted-foreground">Daily cutoff {deliverySettings.cutoff_time.slice(0, 5)} · Srinagar time. You confirm the date before the order is placed.</p>
       </fieldset>
+      </Section>
 
+      <Section icon={UserRound} tone="bg-success text-primary-foreground" title="Your details">
+      <div className="grid gap-4 sm:grid-cols-2">
       <div>
         <Label htmlFor="name">Your name</Label>
         <Input id="name" className="mt-1.5 h-11" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
@@ -347,26 +396,31 @@ function OrderPage() {
         />
         {err("phone")}
       </div>
+      </div>
+      </Section>
+
       {!editing ? (
-        <section aria-label="Delivery address" className="rounded-2xl border border-border bg-card p-4">
-          <p className="flex items-center gap-2 font-display font-semibold"><MapPin className="size-4 text-primary" />Delivering to</p>
-          <p data-testid="saved-address" className="mt-2 text-sm">
+        <Section icon={MapPin} tone="bg-primary text-primary-foreground" title="Delivering to">
+        <section aria-label="Delivery address">
+          <p data-testid="saved-address" className="rounded-2xl bg-secondary/60 p-3.5 text-sm font-medium">
             {formatFullAddress({ address, locality, pin_code: pinCode })}
             {landmark ? <span className="text-muted-foreground"> · near {landmark}</span> : null}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">Your saved delivery location is used for the driver.</p>
-          <Button type="button" variant="outline" className="mt-3 h-11 w-full" onClick={() => setEditing(true)}>Change Delivery Address</Button>
+          <p className="mt-2 text-xs text-muted-foreground">Your saved delivery location is used for the driver.</p>
+          <Button type="button" variant="secondary" className="mt-3 h-11 w-full rounded-full" onClick={() => setEditing(true)}><Pencil />Change Delivery Address</Button>
         </section>
+        </Section>
       ) : (
-        <fieldset className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4">
-          <legend className="px-1 font-display font-semibold">Delivery address</legend>
-          <p className="text-sm text-muted-foreground">
+        <Section icon={MapPin} tone="bg-primary text-primary-foreground" title="Delivery address">
+        <fieldset className="flex flex-col gap-4">
+          <legend className="sr-only">Delivery address</legend>
+          <p className="rounded-2xl bg-secondary/60 px-3.5 py-2.5 text-sm text-secondary-foreground">
             {savedReady ? "Changes are saved as your delivery address for future orders." : "Enter this once — we save it to your account for every future order."}
           </p>
           {addresses.length > 1 ? (
             <div>
               <Label htmlFor="saved-address">Use another saved address</Label>
-              <select id="saved-address" value={addressId ?? ""} className="mt-1.5 h-11 w-full rounded-md border border-input bg-background px-3 text-sm" onChange={(e) => {
+              <select id="saved-address" value={addressId ?? ""} className="mt-1.5 h-11 w-full rounded-xl border border-input bg-card px-3 text-sm" onChange={(e) => {
                 const selected = addresses.find((a) => a.id === e.target.value);
                 if (selected) applyAddress(selected);
               }}>
@@ -395,41 +449,49 @@ function OrderPage() {
             <Label htmlFor="landmark">Landmark (optional)</Label>
             <Input id="landmark" className="mt-1.5 h-11" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
           </div>
-          <div>
-            <p className="text-sm font-medium">Exact delivery location</p>
+          <div className="bg-ice-fade rounded-2xl p-4">
+            <p className="text-sm font-bold">Exact delivery location</p>
             <p className="text-sm text-muted-foreground">Stand where you want the jar delivered, then share your location. The driver follows it.</p>
-            <Button type="button" variant="secondary" className="mt-3 h-11 w-full" onClick={locate} disabled={locating}>
+            <Button type="button" className="mt-3 h-11 w-full rounded-full" onClick={locate} disabled={locating}>
               <LocateFixed />
               {locating ? "Finding you…" : location ? "Update my location" : "Use my current location"}
             </Button>
-            {location && !outside ? <p className="mt-2 text-sm text-success">Location saved — you're inside our delivery area.</p> : null}
-            {outside ? <p className="mt-2 text-sm text-destructive">This location is outside Srinagar. We only deliver inside Srinagar.</p> : null}
+            {location && !outside ? <p className="mt-2 flex items-center gap-1.5 rounded-xl bg-success-soft px-3 py-2 text-sm font-medium text-success"><CircleCheck className="size-4 shrink-0" aria-hidden="true" />Location saved — you're inside our delivery area.</p> : null}
+            {outside ? <p className="mt-2 rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">This location is outside Srinagar. We only deliver inside Srinagar.</p> : null}
             {err("location")}
           </div>
           {savedReady && saved ? (
-            <Button type="button" variant="ghost" className="h-10 self-start" onClick={() => { applyAddress(saved); setEditing(false); }}>Keep my saved address</Button>
+            <Button type="button" variant="ghost" className="h-10 self-start rounded-full" onClick={() => { applyAddress(saved); setEditing(false); }}>Keep my saved address</Button>
           ) : null}
         </fieldset>
+        </Section>
       )}
+      </div>
 
-      <div className="rounded-2xl bg-secondary p-4">
+      <div className="flex flex-col gap-4 lg:sticky lg:top-20">
+      <div className="rounded-3xl bg-card p-4 shadow-card sm:p-5">
+        <p className="mb-4 flex items-center gap-3 font-display text-lg font-bold">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sun text-sun-foreground"><ReceiptText className="size-5" aria-hidden="true" /></span>
+          Order summary
+        </p>
         {kind ? <PriceBreakdown quantity={quantity} newJars={newJars} newJarPrice={newJarPrice} /> : null}
-        <div className="mt-3 flex items-baseline justify-between">
-          <span className="text-sm text-secondary-foreground">Pay the driver on delivery</span>
-          <span data-testid="total" className="font-display text-3xl font-extrabold text-primary">
+        <div className="bg-lake mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl px-4 py-3 text-primary-foreground">
+          <span className="text-sm font-semibold">Pay the driver on delivery</span>
+          <span data-testid="total" className="font-display text-3xl font-extrabold">
             {kind ? formatRupees(waterChargePaise(quantity) + newJarChargePaise(newJars, newJarPrice)) : "—"}
           </span>
         </div>
-        <p className="text-sm text-muted-foreground">Cash or UPI at your door.</p>
-        {kind ? <p data-testid="empties-due" className="mt-2 text-sm font-medium">{quantity - newJars > 0 ? `Empty jars to hand to the driver: ${quantity - newJars}` : "No empty jar to return on this delivery."}</p> : null}
+        <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><Wallet className="size-4 shrink-0 text-primary" aria-hidden="true" />Cash or UPI at your door.</p>
+        {kind ? <p data-testid="empties-due" className="mt-2 flex items-start gap-2 rounded-xl bg-sun-soft px-3 py-2 text-sm font-semibold"><Recycle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span>{quantity - newJars > 0 ? `Empty jars to hand to the driver: ${quantity - newJars}` : "No empty jar to return on this delivery."}</span></p> : null}
       </div>
 
-      <Button type="submit" size="lg" className="h-12 rounded-full text-base" disabled={mutation.isPending || outside}>
+      <Button type="submit" variant="sun" size="lg" className="h-14 rounded-full text-base shadow-float" disabled={mutation.isPending || outside}>
         {mutation.isPending ? "Placing order…" : "Place order"}
       </Button>
+      </div>
 
       <AlertDialog open={review !== null} onOpenChange={(open) => { if (!open) setReview(null); }}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-h-[92svh] overflow-y-auto rounded-3xl">
           {review ? (
             <>
               <AlertDialogHeader>
@@ -441,20 +503,20 @@ function OrderPage() {
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <ReviewJars quantity={review.input.quantity} newJars={review.input.newJars} newJarPrice={review.input.newJarPricePaise ?? 0} />
-              <div className="rounded-xl border border-border p-4">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Delivery address</p>
+              <div className="rounded-2xl bg-secondary/60 p-4">
+                <p className="text-xs font-bold uppercase tracking-wide text-primary">Delivery address</p>
                 <p data-testid="confirm-address" className="mt-1 text-sm font-medium">
                   {formatFullAddress({ address: review.input.address, locality: review.input.locality, pin_code: review.input.pinCode })}
                   {review.input.landmark ? ` · near ${review.input.landmark}` : ""}
                 </p>
               </div>
-              <div className="rounded-xl bg-secondary p-4">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Delivery date</p>
-                <p data-testid="confirm-date" className="font-display text-xl font-bold text-primary">{formatLongDeliveryDate(review.date)}</p>
+              <div className="bg-lake rounded-2xl p-4 text-primary-foreground">
+                <p className="text-xs font-bold uppercase tracking-wide opacity-90">Delivery date</p>
+                <p data-testid="confirm-date" className="font-display text-xl font-extrabold">{formatLongDeliveryDate(review.date)}</p>
               </div>
               <AlertDialogFooter>
-                <AlertDialogCancel>{review.mode === "full" ? "Cancel and return to ordering" : "Go back"}</AlertDialogCancel>
-                <AlertDialogAction onClick={confirmReview}>{review.mode === "full" ? "Proceed with this delivery date" : "Confirm order"}</AlertDialogAction>
+                <AlertDialogCancel className="h-11 rounded-full">{review.mode === "full" ? "Cancel and return to ordering" : "Go back"}</AlertDialogCancel>
+                <AlertDialogAction className="h-11 rounded-full" onClick={confirmReview}>{review.mode === "full" ? "Proceed with this delivery date" : "Confirm order"}</AlertDialogAction>
               </AlertDialogFooter>
             </>
           ) : null}

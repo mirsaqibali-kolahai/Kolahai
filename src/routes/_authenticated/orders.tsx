@@ -1,6 +1,8 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { ClipboardList, X } from "lucide-react";
 import { toast } from "sonner";
+import { EmptyState } from "@/components/empty-state";
 import { OrderCard } from "@/components/order-card";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
@@ -51,30 +53,33 @@ function OrdersPage() {
   });
 
   return (
-    <div className="pt-2">
-      <h1 className="text-3xl font-bold">My orders</h1>
+    <div>
+      <h1 className="text-3xl font-extrabold">My orders</h1>
       {orders.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-dashed border-border p-8 text-center">
-          <p className="text-muted-foreground">You haven't ordered yet.</p>
-          <Button asChild className="mt-4 rounded-full">
-            <Link to="/order">Book a jar</Link>
-          </Button>
+        <div className="mt-5">
+          <EmptyState icon={ClipboardList} title="You haven't ordered yet." text="Your water orders will appear here.">
+            <Button asChild className="h-11 rounded-full px-6">
+              <Link to="/order">Book a jar</Link>
+            </Button>
+          </EmptyState>
         </div>
       ) : (
-        <div className="mt-5 flex flex-col gap-3">
+        <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
           {orders.map((o) => (
             <OrderCard key={o.id} order={o}>
               {o.status !== "placed" ? null : cancellable.includes(o.id) ? (
                 <Button
                   variant="outline"
                   size="sm"
+                  className="h-9 rounded-full border-destructive/30 px-4 text-destructive hover:bg-danger-soft hover:text-destructive"
                   disabled={cancel.isPending}
                   onClick={() => cancel.mutate(o.id)}
                 >
+                  <X />
                   Cancel order
                 </Button>
               ) : (
-                <p className="text-sm text-muted-foreground">{CANCELLATION_CLOSED_MESSAGE}</p>
+                <p className="rounded-2xl bg-muted px-3.5 py-2.5 text-xs text-muted-foreground">{CANCELLATION_CLOSED_MESSAGE}</p>
               )}
             </OrderCard>
           ))}

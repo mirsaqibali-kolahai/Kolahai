@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { LogOut, Phone } from "lucide-react";
-import { JarMark } from "@/components/brand";
+import { BrandName, JarMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,16 +30,16 @@ export function SiteHeader({ phone }: { phone: string }) {
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border/70 bg-background/90 backdrop-blur">
-      <div className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:px-6">
+    <header className="sticky top-0 z-30 border-b border-border/60 bg-card/90 backdrop-blur">
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 sm:px-6">
         <Link to="/" className="flex min-w-0 items-center gap-2.5">
           <JarMark className="size-9 shrink-0" />
-          <span className="truncate font-display text-xl font-bold tracking-tight text-primary">Kolahai</span>
+          <BrandName />
         </Link>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {phone ? (
-            <Button asChild variant="ghost" size="icon" className="size-9 rounded-full text-muted-foreground">
+            <Button asChild variant="secondary" size="icon" className="size-9 rounded-full text-primary">
               <a href={`tel:${phone}`} aria-label={`Call customer support at ${phone}`}>
                 <Phone className="size-4" />
               </a>
@@ -56,7 +56,7 @@ export function SiteHeader({ phone }: { phone: string }) {
               >
                 <LogOut className="size-4" />
               </Button>
-              <Button asChild variant="secondary" className="h-9 rounded-lg px-3 sm:px-4">
+              <Button asChild className="h-9 rounded-full px-4">
                 <Link to={ROLE_HOME[role]}>
                   <span className="hidden sm:inline">My dashboard</span>
                   <span className="sm:hidden">Dashboard</span>
@@ -64,7 +64,7 @@ export function SiteHeader({ phone }: { phone: string }) {
               </Button>
             </>
           ) : (
-            <Button asChild variant="ghost" className="h-9 rounded-lg px-3">
+            <Button asChild className="h-9 rounded-full px-5">
               <Link to="/auth">Login</Link>
             </Button>
           )}
@@ -74,18 +74,21 @@ export function SiteHeader({ phone }: { phone: string }) {
   );
 }
 
-const footerLink = "inline-flex items-center gap-1.5 transition-colors hover:text-primary";
+const footerLink =
+  "inline-flex h-9 items-center gap-1.5 rounded-full bg-secondary px-3.5 font-semibold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground";
 
 export function SiteFooter({ phone, fssai }: { phone: string; fssai: string }) {
   return (
-    <footer className="border-t border-border bg-card/70">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p>FSSAI License No. {fssai || "to be updated"}</p>
-          <span className="hidden sm:inline" aria-hidden="true">·</span>
-          <p>Srinagar, Kashmir</p>
+    <footer className="mt-4 border-t border-border/60 bg-card">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex items-center gap-3">
+          <JarMark className="size-8 shrink-0" />
+          <div>
+            <p className="font-semibold text-foreground">FSSAI License No. {fssai || "to be updated"}</p>
+            <p>Srinagar, Kashmir</p>
+          </div>
         </div>
-        <nav aria-label="Support and account" className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <nav aria-label="Support and account" className="flex flex-wrap items-center gap-2">
           {phone ? (
             <a href={`tel:${phone}`} className={footerLink}>
               <Phone className="size-3.5" />
