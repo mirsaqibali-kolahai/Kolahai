@@ -289,7 +289,7 @@ function OrderPage() {
             {formatRupees(JAR_PRICE_PAISE)} per 20 L jar of water, delivery included.
           </p>
         </div>
-        <JarImage eager className="mr-4 h-28 w-auto sm:mr-8 sm:h-32" />
+        <JarImage eager className="mt-3 mr-4 h-28 w-auto sm:mr-8 sm:h-32" />
       </div>
 
       {canBuyJar ? (

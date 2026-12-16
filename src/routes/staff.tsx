@@ -1,7 +1,8 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, IdCard } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { LOGIN_INFO, LOGIN_PATH } from "@/components/login-screen";
+import { PageBanner } from "@/components/page-banner";
 
 const title = "Staff login — Kolahai";
 const description = "Sign-in for Kolahai drivers and the business owner.";
@@ -26,20 +27,18 @@ export const Route = createFileRoute("/staff")({
 function StaffPage() {
   return (
     <AppShell>
-      <section className="pt-6">
-        <p className="text-sm font-semibold tracking-wide text-primary uppercase">Kolahai · Staff</p>
-        <h1 className="mt-1 text-3xl font-bold">Staff login</h1>
-        <p className="mt-2 text-muted-foreground">For Kolahai drivers and the business owner only.</p>
-        <ul className="mt-6 flex flex-col gap-3">
+      <section>
+        <PageBanner icon={IdCard} eyebrow="Kolahai Blu · Staff" title="Staff login" text="For Kolahai Blu drivers and the business owner only." />
+        <ul className="mt-4 flex flex-col gap-3">
           {STAFF.map((r) => {
             const info = LOGIN_INFO[r];
             return (
               <li key={r}>
                 <Link
                   to={LOGIN_PATH[r]}
-                  className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-primary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden"
+                  className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-3xl bg-card p-4 shadow-card transition-transform hover:-translate-y-0.5 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-hidden"
                 >
-                  <span className="flex size-12 items-center justify-center rounded-xl bg-secondary text-primary">
+                  <span className="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
                     <info.icon className="size-6" />
                   </span>
                   <span className="min-w-0">
@@ -52,7 +51,7 @@ function StaffPage() {
             );
           })}
         </ul>
-        <p className="mt-8 text-sm text-muted-foreground">
+        <p className="mt-6 px-1 text-sm text-muted-foreground">
           Here to order water?{" "}
           <Link to="/auth" className="font-medium text-primary underline underline-offset-4">Customer login</Link>
         </p>

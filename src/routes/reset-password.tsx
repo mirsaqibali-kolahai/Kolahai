@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { KeyRound } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { PageBanner } from "@/components/page-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -102,26 +104,27 @@ function ResetPassword() {
 
   return (
     <AppShell>
-      <section className="pt-8">
-        <h1 className="text-3xl font-bold">{mode === "signed-in" ? "Change your password" : "Reset your password"}</h1>
+      <section className="mx-auto max-w-lg">
+        <PageBanner icon={KeyRound} title={mode === "signed-in" ? "Change your password" : "Reset your password"} />
+        <div className="mt-4 rounded-3xl bg-card p-5 shadow-card sm:p-6">
         {done ? (
-          <div role="status" className="mt-6">
+          <div role="status">
             <p>Password updated. Sign in with your new password.</p>
             <Button asChild className="mt-4">
               <Link to="/auth">Sign in</Link>
             </Button>
           </div>
         ) : mode === null ? (
-          <p className="mt-4">Checking your reset link…</p>
+          <p>Checking your reset link…</p>
         ) : mode === "none" ? (
-          <div className="mt-6">
+          <div>
             <p>Open the password-reset link from your email. Expired links need to be requested again.</p>
             <Button asChild className="mt-4">
               <Link to="/forgot-password">Request a new reset link</Link>
             </Button>
           </div>
         ) : (
-          <form onSubmit={submit} className="mt-6 space-y-4">
+          <form onSubmit={submit} className="space-y-4">
             {mode === "signed-in" ? (
               <div>
                 <Label htmlFor="current-password">Current password</Label>
@@ -140,9 +143,10 @@ function ResetPassword() {
               <Input id="confirm-password" type="password" autoComplete="new-password" required className="mt-1.5 h-11" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} />
             </div>
             {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-            <Button disabled={busy} className="h-11 w-full">{busy ? "Saving…" : "Save new password"}</Button>
+            <Button disabled={busy} className="h-12 w-full rounded-full text-base">{busy ? "Saving…" : "Save new password"}</Button>
           </form>
         )}
+        </div>
       </section>
     </AppShell>
   );

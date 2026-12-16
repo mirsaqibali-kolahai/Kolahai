@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { LocateFixed, Pencil, Trash2 } from "lucide-react";
+import { CheckCircle2, LocateFixed, MapPin, Pencil, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "@/components/empty-state";
+import { PageBanner } from "@/components/page-banner";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -120,24 +122,28 @@ function AddressesPage() {
   }
 
   return (
-    <div className="pt-2">
-      <h1 className="text-3xl font-bold">My addresses</h1>
-      <p className="mt-1 text-muted-foreground">Saved addresses fill in the booking form for you.</p>
+    <div>
+      <PageBanner icon={MapPin} title="My addresses" text="Saved addresses fill in the booking form for you." />
+      <div className="mt-4 grid items-start gap-5 md:grid-cols-2">
 
       {addresses.length === 0 ? (
-        <p className="mt-5 rounded-2xl border border-dashed border-border p-6 text-center text-muted-foreground">
-          No saved addresses yet.
-        </p>
+        <EmptyState icon={MapPin} title="No saved addresses yet." text="Add your home or shop once and booking takes a few taps." />
       ) : (
-        <ul className="mt-5 flex flex-col gap-3">
+        <ul className="flex flex-col gap-3">
           {addresses.map((a) => (
             <li
               key={a.id}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-2xl border border-border bg-card p-4"
+              className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 rounded-3xl bg-card p-4 shadow-card"
             >
+              <span className={`flex size-11 shrink-0 items-center justify-center rounded-2xl ${a.is_default ? "bg-primary text-primary-foreground" : "bg-secondary text-primary"}`}>
+                <MapPin className="size-5" aria-hidden="true" />
+              </span>
               <div className="min-w-0">
-                <p className="truncate font-display font-semibold">{a.label}{a.is_default ? <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">Used for orders</span> : null}</p>
-                <p className="text-sm">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-display text-lg leading-tight font-bold">
+                  <span className="min-w-0 truncate">{a.label}</span>
+                  {a.is_default ? <span className="rounded-full bg-sun px-2.5 py-0.5 text-xs font-bold text-sun-foreground">Used for orders</span> : null}
+                </p>
+                <p className="mt-1 text-sm">
                   {formatFullAddress(a)}
                   {a.landmark ? <span className="text-muted-foreground"> · near {a.landmark}</span> : null}
                 </p>
@@ -175,8 +181,8 @@ function AddressesPage() {
         </ul>
       )}
 
-      <form onSubmit={submit} noValidate className="mt-8 flex flex-col gap-4 rounded-2xl border border-border bg-card p-4">
-        <h2 className="text-lg font-semibold">{editingId ? "Edit address" : "Add an address"}</h2>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4 rounded-3xl bg-card p-5 shadow-card">
+        <h2 className="text-xl font-bold">{editingId ? "Edit address" : "Add an address"}</h2>
         <div>
           <Label htmlFor="addr-label">Name</Label>
           <Input id="addr-label" className="mt-1.5 h-11" placeholder="Home, Shop…" value={label} onChange={(e) => setLabel(e.target.value)} />
@@ -200,12 +206,12 @@ function AddressesPage() {
           <Input id="addr-landmark" className="mt-1.5 h-11" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
         </div>
         <div>
-          <Button type="button" variant="secondary" className="h-11 w-full" onClick={locate} disabled={locating}>
+          <Button type="button" variant="secondary" className="h-11 w-full rounded-full" onClick={locate} disabled={locating}>
             <LocateFixed />
             {locating ? "Finding you…" : location ? "Update location" : "Use my current location"}
           </Button>
           {location && !outside ? (
-            <p className="mt-2 text-sm text-success">Location saved — inside our delivery area.</p>
+            <p className="mt-2 flex items-center gap-1.5 rounded-xl bg-success-soft px-3 py-2 text-sm font-semibold text-success"><CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />Location saved — inside our delivery area.</p>
           ) : null}
           {outside ? (
             <p className="mt-2 text-sm text-destructive">
@@ -215,16 +221,17 @@ function AddressesPage() {
         </div>
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
         <div className="flex gap-2">
-          <Button type="submit" className="h-11 flex-1" disabled={save.isPending || outside}>
+          <Button type="submit" className="h-12 flex-1 rounded-full text-base" disabled={save.isPending || outside}>
             {editingId ? "Save changes" : "Save address"}
           </Button>
           {editingId ? (
-            <Button type="button" variant="outline" className="h-11" onClick={clear}>
+            <Button type="button" variant="outline" className="h-12 rounded-full" onClick={clear}>
               Cancel
             </Button>
           ) : null}
         </div>
       </form>
+      </div>
     </div>
   );
 }

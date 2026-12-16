@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { EmailLogin } from "@/components/email-login";
+import { PageBanner } from "@/components/page-banner";
 import { useAuth } from "@/hooks/use-auth";
 import { lovable } from "@/integrations/lovable";
 import { ROLE_HOME, type Role } from "@/lib/roles";
@@ -97,49 +98,46 @@ export function LoginScreen({ area }: { area: Role }) {
 
   return (
     <AppShell>
-      <div className="pt-8">
-        <span className="bg-lake shadow-float flex size-16 items-center justify-center rounded-2xl text-primary-foreground">
-          <info.icon className="size-8" />
-        </span>
-        <p className="mt-5 text-sm font-semibold tracking-wide text-primary uppercase">
-          Kolahai · {info.name}
-        </p>
-        <h1 className="mt-1 text-3xl font-bold">{info.title}</h1>
-        <p className="mt-2 text-muted-foreground">{info.text}</p>
+      <div className="mx-auto max-w-lg">
+        <PageBanner icon={info.icon} eyebrow={`Kolahai Blu · ${info.name}`} title={info.title} text={info.text} jar={area === "customer"} />
 
-        <EmailLogin area={area} />
-        <p className="mt-6 text-center text-xs text-muted-foreground">Or continue with your existing account</p>
-        <div className="mt-3 flex flex-col gap-3">
-          <Button
-            type="button"
-            disabled={busy || role !== null}
-            onClick={() => signIn("google")}
-            variant="outline"
-            className="google-signin h-11 w-full gap-[10px] px-3 text-sm font-medium shadow-none"
-          >
-            <GoogleLogo />
-            Continue with Google
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy || role !== null}
-            onClick={() => signIn("lovable")}
-            className="h-11 w-full gap-[10px] px-3"
-          >
-            <LovableMark className="size-[18px]!" />
-            Continue with Lovable
-          </Button>
+        <div className="mt-4 rounded-3xl bg-card p-5 shadow-card sm:p-6">
+          <EmailLogin area={area} />
+          <p className="mt-6 flex items-center gap-3 text-xs font-medium text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+            Or continue with your existing account
+          </p>
+          <div className="mt-4 flex flex-col gap-3">
+            <Button
+              type="button"
+              disabled={busy || role !== null}
+              onClick={() => signIn("google")}
+              variant="outline"
+              className="google-signin h-11 w-full gap-[10px] px-3 text-sm font-medium shadow-none"
+            >
+              <GoogleLogo />
+              Continue with Google
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || role !== null}
+              onClick={() => signIn("lovable")}
+              className="h-11 w-full gap-[10px] px-3 shadow-none"
+            >
+              <LovableMark className="size-[18px]!" />
+              Continue with Lovable
+            </Button>
+          </div>
         </div>
-        <p className="mt-4 rounded-xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">
+        <p className="mt-4 rounded-2xl bg-secondary px-4 py-3 text-sm font-medium text-secondary-foreground">
           {info.note}
         </p>
 
-        <div className="mt-8 border-t border-border pt-5">
+        <div className="mt-6 px-1">
           <p className="text-sm text-muted-foreground">Not a {info.name.toLowerCase()}?</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {others.map((r) => (
-              <Button key={r} asChild variant="outline" size="sm">
+              <Button key={r} asChild variant="outline" size="sm" className="rounded-full">
                 <Link to={LOGIN_PATH[r]}>{LOGIN_INFO[r].title}</Link>
               </Button>
             ))}

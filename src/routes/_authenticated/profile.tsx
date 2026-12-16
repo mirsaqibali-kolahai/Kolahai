@@ -12,4 +12,4 @@ export const Route = createFileRoute("/_authenticated/profile")({
   loader: ({ context }) => context.queryClient.ensureQueryData(myProfileQuery(context.userId)),
   component: Profile, errorComponent: RouteError, notFoundComponent: RouteNotFound,
 });
-function Profile() { const { userId } = Route.useRouteContext(); const { data } = useSuspenseQuery(myProfileQuery(userId)); return <><CustomerProfileForm profile={data} /><Link to="/reset-password" className="mt-5 block text-sm text-primary underline underline-offset-4">Change my password</Link></>; }
+function Profile() { const { userId } = Route.useRouteContext(); const { data } = useSuspenseQuery(myProfileQuery(userId)); return <><CustomerProfileForm profile={data} /><div className="mx-auto mt-4 max-w-2xl"><Link to="/reset-password" className="inline-flex h-10 items-center rounded-full bg-secondary px-4 text-sm font-semibold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground">Change my password</Link></div></>; }
