@@ -10,6 +10,7 @@
 - Complete Kolahai Blu visual redesign: homepage, customer home, booking, orders, login/registration, password screens, addresses, profile/onboarding and water quality. Phone and desktop checks passed, including customer ordering/cancellation and every admin section; 43 automated tests and typecheck passed.
 - Driver live check passed: assigned jar counts, address/navigation links, empty-count validation and delivery completion persisted correctly.
 - Removed earlier test orders KB-000024, KB-000025 and KB-000029, their two test addresses, and all order/address/role rows created by the final checks.
+- Changed order cutoff to 11:45 PM Srinagar time and managed daily route preparation to midnight (18:30 UTC); verified schedule metadata, cutoff boundaries, admin screen and 45 automated tests. The next overnight run has not yet been observed.
 
 ## Open
 - Owner decision: new jar setting remains ₹249 (verified 17 Dec 2026), differing from the earlier ₹250 instruction. Left untouched because the redesign explicitly must not change prices.

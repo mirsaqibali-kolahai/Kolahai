@@ -41,7 +41,7 @@ export function DeliverySetup() {
   return <div className="space-y-8">
     <section>
       <h2 className="text-lg font-semibold">Factory & delivery cycle</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Srinagar time · Routes prepared daily at 1:00 AM. Orders after cutoff enter the following cycle.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Srinagar time · Route preparation starts daily at 12:00 midnight, within about 10 seconds. Orders at or after cutoff enter the following cycle.</p>
       <form className="mt-4 space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); save.mutate(); }}>
         <div><Label htmlFor="factory-name">Factory name</Label><Input id="factory-name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className="mt-1.5" /></div>
         <div><Label htmlFor="cutoff-time">Daily order cutoff</Label><Input id="cutoff-time" type="time" required value={cutoff} onChange={(e) => setCutoff(e.target.value)} className="mt-1.5" /></div>

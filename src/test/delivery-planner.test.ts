@@ -1,18 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { distributeRoutes, scheduledDeliveryDate, type RoadLeg } from "@/lib/delivery-planner";
+import { distributeRoutes, localDeliveryDate, scheduledDeliveryDate, type RoadLeg } from "@/lib/delivery-planner";
 
 describe("next-day scheduling in Srinagar", () => {
-  it("schedules a pre-9 PM order for tomorrow, never today", () => {
-    expect(scheduledDeliveryDate(new Date("2026-12-13T15:29:59Z"))).toBe("2026-12-14");
+  it("schedules an order just before 11:45 PM for tomorrow, never today", () => {
+    expect(scheduledDeliveryDate(new Date("2026-12-13T18:14:59Z"))).toBe("2026-12-14");
   });
-  it("schedules an order at or after 9 PM for the next cycle", () => {
-    expect(scheduledDeliveryDate(new Date("2026-12-13T15:30:00Z"))).toBe("2026-12-15");
+  it("schedules an order exactly at 11:45 PM for the following cycle", () => {
+    expect(scheduledDeliveryDate(new Date("2026-12-13T18:15:00Z"))).toBe("2026-12-15");
+  });
+  it("keeps orders after cutoff out of the closed cycle", () => {
+    expect(scheduledDeliveryDate(new Date("2026-12-13T18:29:59Z"))).toBe("2026-12-15");
+  });
+  it("uses the new Srinagar date at midnight for route preparation", () => {
+    expect(localDeliveryDate(new Date("2026-12-13T18:30:00Z"))).toBe("2026-12-14");
+    expect(scheduledDeliveryDate(new Date("2026-12-13T18:30:00Z"))).toBe("2026-12-15");
   });
   it("honours the admin's custom cutoff", () => {
     expect(scheduledDeliveryDate(new Date("2026-12-13T14:30:00Z"), "20:00")).toBe("2026-12-15");
   });
   it("handles the year boundary", () => {
-    expect(scheduledDeliveryDate(new Date("2026-12-31T15:31:00Z"))).toBe("2027-01-02");
+    expect(scheduledDeliveryDate(new Date("2026-12-31T18:15:00Z"))).toBe("2027-01-02");
   });
 });
 

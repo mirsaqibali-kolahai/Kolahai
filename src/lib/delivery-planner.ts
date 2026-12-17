@@ -7,7 +7,7 @@ export function localDeliveryDate(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: DELIVERY_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
-export function scheduledDeliveryDate(now: Date, cutoff = "21:00"): string {
+export function scheduledDeliveryDate(now: Date, cutoff = "23:45"): string {
   const time = new Intl.DateTimeFormat("en-GB", { timeZone: DELIVERY_TIME_ZONE, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(now);
   const date = new Date(`${localDeliveryDate(now)}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + (time < `${cutoff}:00` ? 1 : 2));

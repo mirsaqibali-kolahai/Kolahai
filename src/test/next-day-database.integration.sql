@@ -1,7 +1,7 @@
 -- Run against a dedicated test account; all fixtures and setting changes roll back.
 -- Replace :test_user_id with the UUID returned by lovable auth-session --create-test-user.
 begin;
-select 1 / case when (select cutoff_time = '21:00'::time from public.delivery_settings where id) then 1 else 0 end as default_9pm_cutoff;
+select 1 / case when (select cutoff_time = '23:45'::time from public.delivery_settings where id) then 1 else 0 end as default_1145pm_cutoff;
 select 1 / case when not has_function_privilege('authenticated','public.finish_delivery_batch(date,uuid,jsonb)','EXECUTE') and not has_function_privilege('anon','public.begin_delivery_batch(date)','EXECUTE') then 1 else 0 end as internal_generation_is_protected;
 select 1 / case when not has_table_privilege('authenticated','public.delivery_settings','UPDATE') and not has_table_privilege('authenticated','public.delivery_routes','INSERT') then 1 else 0 end as no_client_settings_or_route_writes;
 update public.delivery_settings set factory_lat=34.0722,factory_lng=74.8096 where id;
