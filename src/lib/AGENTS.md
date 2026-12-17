@@ -1,0 +1,3 @@
+# src/lib rules
+- The admin Excel export is built in the browser (`src/lib/order-export.ts`, `write-excel-file/browser`) from admin-RLS reads; `orders.delivery_instructions` is deprecated and unused. Why: the owner does not collect delivery instructions.
+- `orders.quantity` = all filled jars; `new_jar_quantity` of them are bought at `new_jar_unit_price_paise`, copied by `placeOrder` from admin-set `delivery_settings.new_jar_price_paise` (never a code constant); a DB CHECK ties `total_paise` to the breakdown; counts/labels live in `src/lib/order-jars.ts`. `mark_delivered(_id, _empties)` keeps `_empties` optional for admin and older clients. Why: one calculation everywhere.
