@@ -2,7 +2,6 @@ import { z } from "zod";
 import { summarizeGeocode } from "./geocode-format";
 import type { PlaceAddress } from "./address-schema";
 import type { Point } from "./route";
-import { SRINAGAR_BOUNDS } from "./srinagar";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_maps";
 
@@ -56,9 +55,8 @@ export interface PlaceSuggestion {
   text: string;
 }
 
-/** Place suggestions inside the delivery area only. */
-export async function suggestPlaces(input: string, sessionToken: string): Promise<PlaceSuggestion[]> {
-  const b = SRINAGAR_BOUNDS;
+/** Place suggestions inside the given rectangle only. */
+export async function suggestPlaces(input: string, sessionToken: string, b: { minLat: number; maxLat: number; minLng: number; maxLng: number }): Promise<PlaceSuggestion[]> {
   const response = await fetch(`${GATEWAY_URL}/places/v1/places:autocomplete`, {
     method: "POST",
     signal: AbortSignal.timeout(12000),

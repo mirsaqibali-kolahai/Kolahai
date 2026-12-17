@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, Check, CircleCheck, Droplets, MapPin, Pencil, ReceiptText, Recycle, UserRound, Wallet, type LucideIcon } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -21,7 +21,8 @@ import { placeOrder } from "@/lib/orders.functions";
 import { JAR_PRICE_PAISE, MAX_JARS, formatRupees, newJarChargePaise, waterChargePaise } from "@/lib/pricing";
 import { jarReminder, refillCount } from "@/lib/order-jars";
 import { myOrdersQuery } from "@/lib/order-queries";
-import { deliveryAvailabilityQuery, deliverySettingsQuery } from "@/lib/delivery-queries";
+import { deliveryAvailabilityAtQuery, deliverySettingsQuery, zoneMapQuery } from "@/lib/delivery-queries";
+import { isDeliverable } from "@/lib/zones";
 import { dayHasRoom, firstDayWithRoom, formatLongDeliveryDate, fullyBookedMessage, localDeliveryDate } from "@/lib/delivery-planner";
 import type { OrderInput } from "@/lib/order-schema";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -47,7 +48,12 @@ export const Route = createFileRoute("/_authenticated/order")({
     };
   },
   beforeLoad: ({ context }) => requireArea(context.queryClient, context.userId, "customer"),
-  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(myProfileQuery(context.userId)), context.queryClient.ensureQueryData(myAddressesQuery(context.userId)), context.queryClient.ensureQueryData(deliverySettingsQuery), context.queryClient.ensureQueryData(deliveryAvailabilityQuery), context.queryClient.ensureQueryData(myOrdersQuery(context.userId))]),
+  loader: async ({ context }) => {
+    const [addresses] = await Promise.all([context.queryClient.ensureQueryData(myAddressesQuery(context.userId)), context.queryClient.ensureQueryData(myProfileQuery(context.userId)), context.queryClient.ensureQueryData(deliverySettingsQuery), context.queryClient.ensureQueryData(zoneMapQuery), context.queryClient.ensureQueryData(myOrdersQuery(context.userId))]);
+    // Delivery days depend on the zone of the saved delivery pin.
+    const saved = addresses.find((a) => a.is_default);
+    await context.queryClient.ensureQueryData(deliveryAvailabilityAtQuery(saved && isCompleteAddress(saved) ? { lat: saved.lat, lng: saved.lng } : null));
+  },
   component: OrderPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
@@ -114,13 +120,14 @@ function ReviewJars({ quantity, newJars, newJarPrice }: { quantity: number; newJ
   );
 }
 
+const UNSERVED_ADDRESS = "We don't deliver to this address right now. Please choose another delivery location.";
+
 function OrderPage() {
   const { userId } = Route.useRouteContext();
   const { data: addresses } = useSuspenseQuery(myAddressesQuery(userId));
   const { data: deliverySettings } = useSuspenseQuery(deliverySettingsQuery);
   const { data: profile } = useSuspenseQuery(myProfileQuery(userId));
-  // Remaining places per day, refreshed as other customers book.
-  const { data: days } = useSuspenseQuery({ ...deliveryAvailabilityQuery, refetchInterval: 20_000, refetchOnWindowFocus: true });
+  const { data: zoneMap } = useSuspenseQuery(zoneMapQuery);
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const [review, setReview] = useState<{ mode: "confirm" | "full"; date: string; fullDate: string; input: OrderInput } | null>(null);
   const navigate = useNavigate();
@@ -151,6 +158,11 @@ function OrderPage() {
   const [place, setPlace] = useState<PickedLocation | null>(savedReady && saved ? savedPlace(saved) : null);
   const [landmark, setLandmark] = useState(saved?.landmark ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // A saved address may lie in a zone the admin has since switched off.
+  const served = place === null || isDeliverable(zoneMap, place);
+  // Remaining places per day in the zone of the delivery pin, refreshed as other customers book.
+  const { data: zoneDays } = useQuery({ ...deliveryAvailabilityAtQuery(place ? { lat: place.lat, lng: place.lng } : null), placeholderData: keepPreviousData, refetchInterval: 20_000, refetchOnWindowFocus: true });
+  const days = served ? zoneDays ?? [] : [];
 
   function applyAddress(a: (typeof addresses)[number]) {
     setAddressId(a.id);
@@ -198,14 +210,19 @@ function OrderPage() {
         if (result.reason === "full" || result.reason === "closed") {
           // Someone else took the last places, or the cutoff passed: show the customer the fresh choice.
           setChosenDate(null);
-          const fresh = await queryClient.fetchQuery(deliveryAvailabilityQuery);
           const input = variables.data;
+          const fresh = await queryClient.fetchQuery(deliveryAvailabilityAtQuery({ lat: input.lat, lng: input.lng }));
           const next = firstDayWithRoom(fresh, input.quantity);
           const first = fresh[0];
           if (result.reason === "full" && next && first) {
             setReview({ mode: "full", date: next.date, fullDate: input.deliveryDate ?? first.date, input });
             return;
           }
+        }
+        // The admin may have switched this delivery zone off since this page loaded.
+        if (result.reason === "zone") {
+          await queryClient.invalidateQueries({ queryKey: ["delivery-zone-map"] });
+          setEditing(true);
         }
         // The admin may have changed the jar price since this page loaded.
         if (result.reason === "price") await queryClient.invalidateQueries({ queryKey: ["delivery-settings"] });
@@ -224,6 +241,12 @@ function OrderPage() {
     if (!place) {
       setEditing(true);
       setErrors({ location: "Choose your delivery location on the map and confirm it." });
+      document.getElementById("delivery-address")?.scrollIntoView({ block: "center" });
+      return;
+    }
+    if (!served) {
+      setEditing(true);
+      setErrors({ location: UNSERVED_ADDRESS });
       document.getElementById("delivery-address")?.scrollIntoView({ block: "center" });
       return;
     }
@@ -381,7 +404,7 @@ function OrderPage() {
         </div>
         <p data-testid="delivery-summary" className="mt-3 flex items-start gap-2 text-sm font-bold text-primary">
           <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>{selectedDay ? `Delivery on ${formatLongDeliveryDate(selectedDay.date)}` : nextDay && days[0] ? fullyBookedMessage(localDeliveryDate(), days[0].date, nextDay.date).replace(" Would you like to proceed?", "") : "All delivery days this week are fully booked."}</span>
+          <span>{!served ? "Delivery isn't available for your saved address right now." : selectedDay ? `Delivery on ${formatLongDeliveryDate(selectedDay.date)}` : nextDay && days[0] ? fullyBookedMessage(localDeliveryDate(), days[0].date, nextDay.date).replace(" Would you like to proceed?", "") : "All delivery days this week are fully booked."}</span>
         </p>
         <p className="mt-1 text-xs text-muted-foreground">Daily cutoff {deliverySettings.cutoff_time.slice(0, 5)} · Srinagar time. You confirm the date before the order is placed.</p>
       </fieldset>
@@ -419,6 +442,7 @@ function OrderPage() {
             <MapPin className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
             <span data-testid="saved-address" className="min-w-0 font-display text-base leading-snug font-bold">{formatFullAddress({ address: place.address, locality: place.locality, pin_code: place.pinCode })}</span>
           </p>
+          {!served ? <p data-testid="unserved-address" role="alert" className="mt-2 rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">{UNSERVED_ADDRESS}</p> : null}
           <p className="mt-2 text-xs text-muted-foreground">From the exact pin you confirmed on Google Maps. The driver is guided to that pin.</p>
           <div className="mt-3">
             <Label htmlFor="landmark">House / flat number or landmark (optional)</Label>

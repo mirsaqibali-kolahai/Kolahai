@@ -203,6 +203,45 @@ export type Database = {
         }
         Relationships: []
       }
+      delivery_zones: {
+        Row: {
+          boundary: NonNullable<Json>
+          created_at: string
+          driver_email: string | null
+          enabled: boolean
+          id: string
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          boundary: NonNullable<Json>
+          created_at?: string
+          driver_email?: string | null
+          enabled?: boolean
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          boundary?: NonNullable<Json>
+          created_at?: string
+          driver_email?: string | null
+          enabled?: boolean
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delivery_zones_driver_email_fkey"
+            columns: ["driver_email"]
+            isOneToOne: true
+            referencedRelation: "driver_emails"
+            referencedColumns: ["email"]
+          },
+        ]
+      }
       driver_emails: {
         Row: {
           available: boolean
@@ -258,6 +297,7 @@ export type Database = {
           stop_sequence: number | null
           total_paise: number
           unit_price_paise: number
+          zone_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -292,6 +332,7 @@ export type Database = {
           stop_sequence?: number | null
           total_paise: number
           unit_price_paise: number
+          zone_id?: string | null
         }
         Update: {
           address?: string
@@ -325,6 +366,7 @@ export type Database = {
           stop_sequence?: number | null
           total_paise?: number
           unit_price_paise?: number
+          zone_id?: string | null
         }
         Relationships: [
           {
@@ -332,6 +374,13 @@ export type Database = {
             columns: ["route_id"]
             isOneToOne: false
             referencedRelation: "delivery_routes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_zone_id_fkey"
+            columns: ["zone_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_zones"
             referencedColumns: ["id"]
           },
         ]
@@ -447,12 +496,35 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      assign_zone_driver: {
+        Args: { _email: string; _zone: string }
+        Returns: undefined
+      }
       auto_assign_order: { Args: { _id: string }; Returns: string }
       begin_delivery_batch: { Args: { _date: string }; Returns: string }
       cancel_order: { Args: { _id: string }; Returns: boolean }
       claim_roles: { Args: Record<PropertyKey, never>; Returns: undefined }
+      delete_delivery_zone: { Args: { _id: string }; Returns: undefined }
+      delivery_active_zone_rows: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          boundary: Json
+          capacity: number
+          created_at: string
+          driver_id: string
+          id: string
+          name: string
+        }[]
+      }
       delivery_availability: {
         Args: Record<PropertyKey, never>
+        Returns: {
+          delivery_date: string
+          remaining_jars: number
+        }[]
+      }
+      delivery_availability_at: {
+        Args: { _lat: number; _lng: number }
         Returns: {
           delivery_date: string
           remaining_jars: number
@@ -494,6 +566,22 @@ export type Database = {
           total_orders: number
         }[]
       }
+      delivery_point_open: {
+        Args: { _lat: number; _lng: number }
+        Returns: boolean
+      }
+      delivery_zone_at: {
+        Args: { _lat: number; _lng: number }
+        Returns: {
+          capacity: number
+          id: string
+        }[]
+      }
+      delivery_zone_booked_jars: {
+        Args: { _date: string; _zone: string }
+        Returns: number
+      }
+      delivery_zone_map: { Args: Record<PropertyKey, never>; Returns: Json }
       distance_km: {
         Args: { _lat1: number; _lat2: number; _lng1: number; _lng2: number }
         Returns: number
@@ -532,6 +620,10 @@ export type Database = {
         Args: { _delivery_date: string }
         Returns: boolean
       }
+      point_in_boundary: {
+        Args: { _boundary: Json; _lat: number; _lng: number }
+        Returns: boolean
+      }
       publish_water_quality_report: { Args: { _id: string }; Returns: boolean }
       remove_driver: { Args: { _email: string }; Returns: undefined }
       save_business_settings: {
@@ -559,12 +651,21 @@ export type Database = {
         Args: { _cutoff: string; _lat: number; _lng: number; _name: string }
         Returns: undefined
       }
+      save_delivery_zone: {
+        Args: { _boundary: Json; _id: string; _name: string }
+        Returns: string
+      }
       save_driver_vehicle: {
         Args: { _available: boolean; _capacity: number; _email: string }
         Returns: undefined
       }
       save_new_jar_price: { Args: { _price_paise: number }; Returns: undefined }
+      set_delivery_zone_enabled: {
+        Args: { _enabled: boolean; _id: string }
+        Returns: undefined
+      }
       take_orders: { Args: { _ids?: string[] }; Returns: number }
+      valid_zone_boundary: { Args: { _b: Json }; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "driver"

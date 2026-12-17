@@ -15,16 +15,18 @@ import { CycleDetail, CycleHeader, CycleHistory, LiveOperations, useOrdersLive }
 import { cycleClockQuery, cycleOrdersQuery, cycleSummariesQuery } from "@/lib/cycle-queries";
 import { UNDATED_CYCLE, cycleFromParam } from "@/lib/delivery-cycles";
 import { DeliverySetup } from "@/components/delivery-setup";
+import { DeliveryZones, DriverZoneSelect } from "@/components/delivery-zones";
 import { BusinessSettings, NewJarPriceSettings, ReportManager } from "@/components/business-admin";
 import { useServerFn } from "@tanstack/react-start";
 import { authorizeDriver } from "@/lib/profile.functions";
 import { waterQualityReportsQuery } from "@/lib/profile-queries";
-import { deliverySettingsQuery, deliveryBatchesQuery, vehicleSettingsQuery } from "@/lib/delivery-queries";
+import { deliverySettingsQuery, deliveryBatchesQuery, deliveryZonesQuery, vehicleSettingsQuery } from "@/lib/delivery-queries";
 
 const VIEWS = [
   { id: "live", label: "Live Operations" },
   { id: "history", label: "Delivery Cycle History" },
   { id: "drivers", label: "Drivers" },
+  { id: "zones", label: "Delivery zones" },
   { id: "customers", label: "Customers" },
   { id: "delivery setup", label: "Delivery setup" },
   { id: "lab reports", label: "Lab reports" },
@@ -62,6 +64,7 @@ export const Route = createFileRoute("/_authenticated/owner")({
     context.queryClient.ensureQueryData(deliverySettingsQuery),
     context.queryClient.ensureQueryData(deliveryBatchesQuery),
     context.queryClient.ensureQueryData(vehicleSettingsQuery),
+    context.queryClient.ensureQueryData(deliveryZonesQuery),
     context.queryClient.ensureQueryData(waterQualityReportsQuery),
     ]);
   },
@@ -88,6 +91,7 @@ function OwnerDashboard() {
     queryClient.invalidateQueries({ queryKey: ["drivers"] }),
     queryClient.invalidateQueries({ queryKey: ["driver-vehicles"] }),
     queryClient.invalidateQueries({ queryKey: ["delivery-batches"] }),
+    queryClient.invalidateQueries({ queryKey: ["delivery-zones"] }),
     queryClient.invalidateQueries({ queryKey: ["delivery-cycle-clock"] }),
   ]);
   const add = useMutation({
@@ -124,12 +128,13 @@ function OwnerDashboard() {
       {view === "history" ? <section className="mt-5">{chosen ? <CycleDetail key={chosen} date={cycleFromParam(chosen)} /> : <CycleHistory />}</section> : null}
       {view === "lab reports" ? <section className="mt-5"><ReportManager /></section> : null}
       {view === "settings" ? <section className="mt-5"><div className="space-y-8"><NewJarPriceSettings /><BusinessSettings /></div></section> : null}
+      {view === "zones" ? <section className="mt-5"><DeliveryZones /></section> : null}
       {view === "delivery setup" ? <section className="mt-5"><DeliverySetup /></section> : null}
       {view === "drivers" ? <section className="mt-5">
         <h2 className="text-lg font-semibold">Approved drivers</h2>
-        <p className="text-sm text-muted-foreground">Daily routes use the factory location and each vehicle's saved jar capacity.</p>
+        <p className="text-sm text-muted-foreground">Daily routes use the factory location and each vehicle's saved jar capacity. Choose a delivery zone for a driver to activate that zone: all its orders go to this driver, up to the vehicle's capacity each day.</p>
         <form onSubmit={submit} className="mt-3 space-y-3"><div><Label htmlFor="driver-email">Driver's email</Label><Input id="driver-email" type="email" required className="mt-1.5 h-11" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="driver@example.com" /></div><div><Label htmlFor="driver-password">Temporary password</Label><Input id="driver-password" type="password" autoComplete="new-password" minLength={8} maxLength={72} className="mt-1.5 h-11" value={password} onChange={(e) => setPassword(e.target.value)} /><p className="mt-1 text-xs text-muted-foreground">At least 8 characters. Creates the driver's login; leave empty if the driver already has an account. The driver can change it later from the login page with "Forgot password?".</p></div><Button type="submit" className="h-11" disabled={add.isPending}>{add.isPending ? "Adding…" : "Add driver"}</Button></form>
-        <ul className="mt-3 flex flex-col gap-2">{drivers.map((d) => <li key={d.email} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border bg-card px-4 py-2"><div className="min-w-0"><p className="truncate text-sm">{d.email}</p><p className="text-xs text-muted-foreground">{d.userId ? "Ready for deliveries" : "Waiting for first sign-in"}</p></div><Button variant="ghost" size="icon" aria-label={`Remove ${d.email}`} disabled={remove.isPending} onClick={() => remove.mutate(d.email)}><Trash2 /></Button></li>)}</ul>
+        <ul className="mt-3 flex flex-col gap-2">{drivers.map((d) => <li key={d.email} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border bg-card px-4 py-2"><div className="min-w-0"><p className="truncate text-sm">{d.email}</p><p className="text-xs text-muted-foreground">{d.userId ? "Ready for deliveries" : "Waiting for first sign-in"}</p><div className="mt-2"><DriverZoneSelect email={d.email} /></div></div><Button variant="ghost" size="icon" aria-label={`Remove ${d.email}`} disabled={remove.isPending} onClick={() => remove.mutate(d.email)}><Trash2 /></Button></li>)}</ul>
         {drivers.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Add a driver to start assigning deliveries.</p> : null}
       </section> : null}
       {view === "customers" ? <section className="mt-5"><h2 className="text-lg font-semibold">Customers with orders</h2><p className="text-sm text-muted-foreground">From the latest 100 orders.</p><ul className="mt-3 space-y-3">{customers.map((o) => <li key={o.customer_id} className="rounded-lg border border-border bg-card p-4"><p className="font-semibold">{o.customer_name}</p><a className="text-sm text-primary" href={`tel:+91${o.phone}`}>{o.phone}</a><p className="text-sm text-muted-foreground">{formatFullAddress(o)}</p><p className="mt-2 text-sm">{list.filter((r) => r.customer_id === o.customer_id).length} orders</p></li>)}</ul></section> : null}

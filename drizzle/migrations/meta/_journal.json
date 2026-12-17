@@ -148,6 +148,13 @@
       "when": 1797505291443,
       "tag": "0020_google_maps_address_details",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797524460821,
+      "tag": "0021_delivery_zones",
+      "breakpoints": true
     }
   ]
 }

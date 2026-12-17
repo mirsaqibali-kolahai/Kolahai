@@ -1,7 +1,10 @@
 import type { Point } from "./route";
 
 export const DELIVERY_TIME_ZONE = "Asia/Kolkata";
+/** Most stops in one road calculation: the whole day without zones, one zone with them. */
 export const MAX_BATCH_ORDERS = 100;
+/** Most waiting orders read for one day when each zone is calculated on its own. */
+export const MAX_ZONED_DAY_ORDERS = 1000;
 
 export function localDeliveryDate(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: DELIVERY_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);

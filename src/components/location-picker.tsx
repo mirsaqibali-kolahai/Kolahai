@@ -1,3 +1,4 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CircleCheck, LocateFixed, MapPin, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -10,7 +11,8 @@ import { findPlacePoint, lookupPinAddress, searchDeliveryPlaces } from "@/lib/ge
 import type { PlaceSuggestion } from "@/lib/geocode.server";
 import { loadGoogleMaps, onMapsRefused } from "@/lib/google-maps-loader";
 import type { Point } from "@/lib/route";
-import { isInSrinagar } from "@/lib/srinagar";
+import { zoneMapQuery } from "@/lib/delivery-queries";
+import { isDeliverable } from "@/lib/zones";
 
 /** A confirmed map pin together with the address Google Maps returned for it. */
 export type PickedLocation = PlaceAddress & Point;
@@ -42,7 +44,10 @@ export function LocationPicker({ initial, onConfirm, onCancel, cancelLabel }: { 
   const search = useServerFn(searchDeliveryPlaces);
   const findPoint = useServerFn(findPlacePoint);
 
-  const outside = point !== null && !isInSrinagar(point.lat, point.lng);
+  // Delivery zones the admin has switched on; before the first zone exists, all of Srinagar.
+  const { data: zoneMap } = useSuspenseQuery(zoneMapQuery);
+  const outside = point !== null && !isDeliverable(zoneMap, point);
+  const outsideText = zoneMap.zoned ? "We don't deliver to this location yet. Move the pin to an area we deliver to." : "This location is outside Srinagar. We only deliver inside Srinagar.";
 
   function movePin(next: Point) {
     setPoint(next);
@@ -118,13 +123,13 @@ export function LocationPicker({ initial, onConfirm, onCancel, cancelLabel }: { 
         const result = await search({ data: { input: text, sessionToken: session.current } });
         if (run !== searchRun.current) return;
         setSuggestions(result.ok ? result.suggestions : []);
-        setSearchNote(!result.ok ? "Search isn't available right now. Move the pin or use your current location." : result.suggestions.length === 0 ? "No places found in Srinagar for that search." : "");
+        setSearchNote(!result.ok ? "Search isn't available right now. Move the pin or use your current location." : result.suggestions.length === 0 ? (zoneMap.zoned ? "No places found in our delivery areas for that search." : "No places found in Srinagar for that search.") : "");
       } catch {
         if (run === searchRun.current) setSearchNote("Search isn't available right now. Move the pin or use your current location.");
       }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [query, search]);
+  }, [query, search, zoneMap.zoned]);
 
   async function choose(suggestion: PlaceSuggestion) {
     const token = session.current ?? crypto.randomUUID();
@@ -175,7 +180,7 @@ export function LocationPicker({ initial, onConfirm, onCancel, cancelLabel }: { 
       setRetry(result.reason !== "outside");
       setError(
         result.reason === "outside"
-          ? "This location is outside Srinagar. We only deliver inside Srinagar."
+          ? outsideText
           : result.reason === "no_address"
             ? "Google Maps has no address for this exact spot. Your pin is kept — move it slightly or try again."
             : "We couldn't fetch the address for your pin. Your pin is kept — please try again.",
@@ -234,7 +239,7 @@ export function LocationPicker({ initial, onConfirm, onCancel, cancelLabel }: { 
           <span className="min-w-0">{movedTo ? `Pin moved to ${movedTo}. Confirm it to see the address.` : "Pin placed inside our delivery area. Confirm it to see the address."}</span>
         </p>
       ) : null}
-      {outside ? <p className="rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">This location is outside Srinagar. We only deliver inside Srinagar.</p> : null}
+      {outside ? <p data-testid="pin-outside" className="rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">{outsideText}</p> : null}
       {error ? <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">{error}</p> : null}
 
       <div className="flex flex-wrap gap-2">

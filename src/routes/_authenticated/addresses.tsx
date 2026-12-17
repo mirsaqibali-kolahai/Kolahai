@@ -13,6 +13,7 @@ import { LocationPicker, type PickedLocation } from "@/components/location-picke
 import { supabase } from "@/integrations/supabase/client";
 import { myAddressesQuery, savedPlace } from "@/lib/address-queries";
 import { addressLabelSchema, formatFullAddress, landmarkSchema } from "@/lib/address-schema";
+import { zoneMapQuery } from "@/lib/delivery-queries";
 import { requireArea } from "@/lib/role-guard";
 import type { TablesInsert } from "@/integrations/supabase/types";
 
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/addresses")({
     ],
   }),
   beforeLoad: ({ context }) => requireArea(context.queryClient, context.userId, "customer"),
-  loader: ({ context }) => context.queryClient.ensureQueryData(myAddressesQuery(context.userId)),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(myAddressesQuery(context.userId)), context.queryClient.ensureQueryData(zoneMapQuery)]),
   component: AddressesPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,

@@ -2,11 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { orderInputSchema } from "./order-schema";
 import { JAR_PRICE_PAISE, orderTotalPaise } from "./pricing";
-import { isInSrinagar } from "./srinagar";
 
 type PlaceOrderResult =
   | { ok: true; orderId: string; orderNumber: string; deliveryDate: string | null }
-  | { ok: false; error: string; reason?: "full" | "closed" | "price" };
+  | { ok: false; error: string; reason?: "full" | "closed" | "price" | "zone" };
 
 export const placeOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -18,9 +17,6 @@ export const placeOrder = createServerFn({ method: "POST" })
     }
     const { data: profile, error: profileError } = await context.supabase.from("profiles").select("customer_type,address,landmark").eq("user_id", context.userId).single();
     if (profileError || !profile?.customer_type) return { ok: false, error: "Complete your customer profile before placing an order." };
-    if (!isInSrinagar(data.lat, data.lng)) {
-      return { ok: false, error: "Sorry, we only deliver inside Srinagar." };
-    }
     // The jar price comes from the admin's settings; the customer only says which price they were shown.
     let newJarPricePaise = 0;
     if (data.newJars > 0) {
@@ -53,11 +49,12 @@ export const placeOrder = createServerFn({ method: "POST" })
         new_jar_unit_price_paise: newJarPricePaise,
         total_paise: orderTotalPaise(data.quantity, data.newJars, newJarPricePaise),
         status: "placed",
-        // The scheduling trigger validates this day against the cutoff and remaining capacity under a lock.
+        // The scheduling trigger checks the pin's delivery zone, the cutoff and that zone's remaining capacity under a lock.
         ...(data.deliveryDate ? { delivery_date: data.deliveryDate } : {}),
       })
       .select("id,order_number,delivery_date")
       .single();
+    if (error?.message.includes("DELIVERY_ZONE_UNAVAILABLE")) return { ok: false, reason: "zone", error: "Sorry, we don't deliver to this location right now. Please choose another delivery location." };
     if (error?.message.includes("DELIVERY_DATE_FULL")) return { ok: false, reason: "full", error: "That delivery day has just been fully booked." };
     if (error?.message.includes("DELIVERY_DATE_CLOSED")) return { ok: false, reason: "closed", error: "Ordering for that delivery day has closed. Please check the new delivery date and confirm again." };
     if (error || !row) {
