@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarDays, Check, CircleCheck, Droplets, LocateFixed, MapPin, Pencil, ReceiptText, Recycle, UserRound, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarDays, Check, CircleCheck, Droplets, MapPin, Pencil, ReceiptText, Recycle, UserRound, Wallet, type LucideIcon } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { JarImage } from "@/components/jar-image";
 import { QuantityStepper } from "@/components/product-card";
@@ -9,20 +9,18 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { LocationPicker, type PickedLocation } from "@/components/location-picker";
+import { supabase } from "@/integrations/supabase/client";
 import { requireArea } from "@/lib/role-guard";
 import { myProfileQuery } from "@/lib/profile-queries";
-import { myAddressesQuery } from "@/lib/address-queries";
+import { myAddressesQuery, savedPlace } from "@/lib/address-queries";
 import { formatFullAddress, isCompleteAddress } from "@/lib/address-schema";
 import { RouteError, RouteNotFound } from "@/components/route-states";
-import { getCurrentPosition } from "@/lib/geo";
 import { orderInputSchema } from "@/lib/order-schema";
 import { placeOrder } from "@/lib/orders.functions";
 import { JAR_PRICE_PAISE, MAX_JARS, formatRupees, newJarChargePaise, waterChargePaise } from "@/lib/pricing";
 import { jarReminder, refillCount } from "@/lib/order-jars";
 import { myOrdersQuery } from "@/lib/order-queries";
-import type { Point } from "@/lib/route";
-import { isInSrinagar } from "@/lib/srinagar";
 import { deliveryAvailabilityQuery, deliverySettingsQuery } from "@/lib/delivery-queries";
 import { dayHasRoom, firstDayWithRoom, formatLongDeliveryDate, fullyBookedMessage, localDeliveryDate } from "@/lib/delivery-planner";
 import type { OrderInput } from "@/lib/order-schema";
@@ -127,7 +125,7 @@ function OrderPage() {
   const [review, setReview] = useState<{ mode: "confirm" | "full"; date: string; fullDate: string; input: OrderInput } | null>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const place = useServerFn(placeOrder);
+  const submitOrder = useServerFn(placeOrder);
   const { data: pastOrders } = useSuspenseQuery(myOrdersQuery(userId));
   // The admin sets the new jar price; without one, only refills can be ordered.
   const newJarPrice = deliverySettings.new_jar_price_paise ?? 0;
@@ -149,30 +147,52 @@ function OrderPage() {
   const savedReady = saved !== null && isCompleteAddress(saved);
   const [editing, setEditing] = useState(!savedReady);
   const [addressId, setAddressId] = useState<string | null>(saved?.id ?? null);
-  const [address, setAddress] = useState(saved?.address ?? profile.address);
-  const [locality, setLocality] = useState(saved?.locality ?? "");
-  const [pinCode, setPinCode] = useState(saved?.pin_code ?? "");
-  const [landmark, setLandmark] = useState(saved?.landmark ?? profile.landmark);
-  const [location, setLocation] = useState<Point | null>(saved ? { lat: saved.lat, lng: saved.lng } : null);
-  const [locating, setLocating] = useState(false);
+  // The confirmed map pin with the address Google Maps returned for it; the two only ever change together.
+  const [place, setPlace] = useState<PickedLocation | null>(savedReady && saved ? savedPlace(saved) : null);
+  const [landmark, setLandmark] = useState(saved?.landmark ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   function applyAddress(a: (typeof addresses)[number]) {
     setAddressId(a.id);
-    setAddress(a.address);
-    setLocality(a.locality);
-    setPinCode(a.pin_code);
+    setPlace(savedPlace(a));
     setLandmark(a.landmark);
-    setLocation({ lat: a.lat, lng: a.lng });
     setErrors({});
+    setEditing(false);
+  }
+
+  /** The customer confirmed a new pin: use it for this order and save it as their delivery address. */
+  async function confirmPin(next: PickedLocation) {
+    // A house number or landmark belongs to the old place once the address itself changes.
+    const note = place && place.address !== next.address ? "" : landmark.trim().slice(0, 120);
+    if (note !== landmark) setLandmark(note);
+    setPlace(next);
+    setEditing(false);
+    setErrors({});
+    const { data: id, error } = await supabase.rpc("save_default_address", {
+      // The database accepts no id (a first address) although the generated type marks it required.
+      _id: addressId ?? (null as unknown as string),
+      _label: profile.customer_type === "business" ? "Business" : "Home",
+      _address: next.address,
+      _locality: next.locality,
+      _pin_code: next.pinCode,
+      _landmark: note,
+      _lat: next.lat,
+      _lng: next.lng,
+      _formatted_address: next.formattedAddress,
+      _city: next.city,
+      _place_id: next.placeId ?? (null as unknown as string),
+      _address_components: next.components,
+    });
+    // Placing the order saves it again, so a failure here only delays the save.
+    if (error || !id) return;
+    setAddressId(id);
+    await queryClient.invalidateQueries({ queryKey: ["addresses"] });
   }
 
   const clearError = (key: string) => setErrors((e) => (e[key] ? { ...e, [key]: "" } : e));
 
-  const outside = location !== null && !isInSrinagar(location.lat, location.lng);
-
   const mutation = useMutation({
-    mutationFn: (variables: { data: OrderInput }) => place(variables),
+    mutationFn: (variables: { data: OrderInput }) => submitOrder(variables),
     onSuccess: async (result, variables) => {
       if (!result.ok) {
         if (result.reason === "full" || result.reason === "closed") {
@@ -199,26 +219,14 @@ function OrderPage() {
     onError: () => toast.error("We couldn't place your order. Please try again."),
   });
 
-  async function locate() {
-    setLocating(true);
-    try {
-      setLocation(await getCurrentPosition());
-      setErrors((e) => ({ ...e, location: "" }));
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't get your location.");
-    } finally {
-      setLocating(false);
-    }
-  }
-
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (!location) {
+    if (!place) {
       setEditing(true);
-      setErrors({ location: "Share your delivery location so the driver can find you." });
+      setErrors({ location: "Choose your delivery location on the map and confirm it." });
+      document.getElementById("delivery-address")?.scrollIntoView({ block: "center" });
       return;
     }
-    if (outside) return;
     if (!kind) {
       setErrors({ kind: "Choose Water Refill or Water with New Jar." });
       document.getElementById("order-kind")?.scrollIntoView({ block: "center" });
@@ -227,16 +235,20 @@ function OrderPage() {
     const parsed = orderInputSchema.safeParse({
       customerName: name,
       phone,
-      address,
-      locality,
-      pinCode,
+      address: place.address,
+      locality: place.locality,
+      city: place.city,
+      pinCode: place.pinCode,
+      formattedAddress: place.formattedAddress,
+      placeId: place.placeId,
+      components: place.components,
       landmark,
       ...(addressId ? { addressId } : {}),
       quantity,
       newJars,
       ...(newJars > 0 ? { newJarPricePaise: newJarPrice } : {}),
-      lat: location.lat,
-      lng: location.lng,
+      lat: place.lat,
+      lng: place.lng,
     });
     if (!parsed.success) {
       const next: Record<string, string> = {};
@@ -399,14 +411,19 @@ function OrderPage() {
       </div>
       </Section>
 
-      {!editing ? (
+      <div id="delivery-address">
+      {!editing && place ? (
         <Section icon={MapPin} tone="bg-primary text-primary-foreground" title="Delivering to">
         <section aria-label="Delivery address">
-          <p data-testid="saved-address" className="rounded-2xl bg-secondary/60 p-3.5 text-sm font-medium">
-            {formatFullAddress({ address, locality, pin_code: pinCode })}
-            {landmark ? <span className="text-muted-foreground"> · near {landmark}</span> : null}
+          <p className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5 rounded-2xl bg-secondary/60 p-3.5">
+            <MapPin className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+            <span data-testid="saved-address" className="min-w-0 font-display text-base leading-snug font-bold">{formatFullAddress({ address: place.address, locality: place.locality, pin_code: place.pinCode })}</span>
           </p>
-          <p className="mt-2 text-xs text-muted-foreground">Your saved delivery location is used for the driver.</p>
+          <p className="mt-2 text-xs text-muted-foreground">From the exact pin you confirmed on Google Maps. The driver is guided to that pin.</p>
+          <div className="mt-3">
+            <Label htmlFor="landmark">House / flat number or landmark (optional)</Label>
+            <Input id="landmark" className="mt-1.5 h-11" maxLength={120} placeholder="e.g. House 12, blue gate" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
+          </div>
           <Button type="button" variant="secondary" className="mt-3 h-11 w-full rounded-full" onClick={() => setEditing(true)}><Pencil />Change Delivery Address</Button>
         </section>
         </Section>
@@ -415,57 +432,30 @@ function OrderPage() {
         <fieldset className="flex flex-col gap-4">
           <legend className="sr-only">Delivery address</legend>
           <p className="rounded-2xl bg-secondary/60 px-3.5 py-2.5 text-sm text-secondary-foreground">
-            {savedReady ? "Changes are saved as your delivery address for future orders." : "Enter this once — we save it to your account for every future order."}
+            {place ? "Move the pin and confirm it. Your address changes only after you confirm." : "Place the pin on your exact delivery spot once — we save it to your account for every future order."}
           </p>
           {addresses.length > 1 ? (
             <div>
               <Label htmlFor="saved-address">Use another saved address</Label>
-              <select id="saved-address" value={addressId ?? ""} className="mt-1.5 h-11 w-full rounded-xl border border-input bg-card px-3 text-sm" onChange={(e) => {
+              <select id="saved-address" value="" className="mt-1.5 h-11 w-full rounded-xl border border-input bg-card px-3 text-sm" onChange={(e) => {
                 const selected = addresses.find((a) => a.id === e.target.value);
                 if (selected) applyAddress(selected);
               }}>
-                {addresses.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+                <option value="" disabled>Choose a saved address</option>
+                {addresses.map((a) => <option key={a.id} value={a.id}>{a.label} · {a.address}</option>)}
               </select>
             </div>
           ) : null}
-          <div>
-            <Label htmlFor="address">Full delivery address</Label>
-            <Textarea id="address" className="mt-1.5" rows={2} placeholder="House / shop number, street" value={address} onChange={(e) => { setAddress(e.target.value); clearError("address"); }} autoComplete="street-address" />
-            {err("address")}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="locality">Locality / area</Label>
-              <Input id="locality" className="mt-1.5 h-11" placeholder="e.g. Rajbagh" value={locality} onChange={(e) => { setLocality(e.target.value); clearError("locality"); }} autoComplete="address-level2" />
-              {err("locality")}
-            </div>
-            <div>
-              <Label htmlFor="pin-code">PIN code</Label>
-              <Input id="pin-code" className="mt-1.5 h-11" inputMode="numeric" maxLength={6} placeholder="6 digits" value={pinCode} onChange={(e) => { setPinCode(e.target.value.replace(/\D/g, "")); clearError("pinCode"); }} autoComplete="postal-code" />
-              {err("pinCode")}
-            </div>
-          </div>
-          <div>
-            <Label htmlFor="landmark">Landmark (optional)</Label>
-            <Input id="landmark" className="mt-1.5 h-11" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
-          </div>
-          <div className="bg-ice-fade rounded-2xl p-4">
-            <p className="text-sm font-bold">Exact delivery location</p>
-            <p className="text-sm text-muted-foreground">Stand where you want the jar delivered, then share your location. The driver follows it.</p>
-            <Button type="button" className="mt-3 h-11 w-full rounded-full" onClick={locate} disabled={locating}>
-              <LocateFixed />
-              {locating ? "Finding you…" : location ? "Update my location" : "Use my current location"}
-            </Button>
-            {location && !outside ? <p className="mt-2 flex items-center gap-1.5 rounded-xl bg-success-soft px-3 py-2 text-sm font-medium text-success"><CircleCheck className="size-4 shrink-0" aria-hidden="true" />Location saved — you're inside our delivery area.</p> : null}
-            {outside ? <p className="mt-2 rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">This location is outside Srinagar. We only deliver inside Srinagar.</p> : null}
-            {err("location")}
-          </div>
-          {savedReady && saved ? (
-            <Button type="button" variant="ghost" className="h-10 self-start rounded-full" onClick={() => { applyAddress(saved); setEditing(false); }}>Keep my saved address</Button>
-          ) : null}
+          <LocationPicker
+            initial={place ? { lat: place.lat, lng: place.lng } : null}
+            onConfirm={(next) => void confirmPin(next)}
+            {...(place ? { onCancel: () => setEditing(false), cancelLabel: "Keep my saved address" } : {})}
+          />
+          {err("location")}
         </fieldset>
         </Section>
       )}
+      </div>
       </div>
 
       <div className="flex flex-col gap-4 lg:sticky lg:top-20">
@@ -485,7 +475,7 @@ function OrderPage() {
         {kind ? <p data-testid="empties-due" className="mt-2 flex items-start gap-2 rounded-xl bg-sun-soft px-3 py-2 text-sm font-semibold"><Recycle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span>{quantity - newJars > 0 ? `Empty jars to hand to the driver: ${quantity - newJars}` : "No empty jar to return on this delivery."}</span></p> : null}
       </div>
 
-      <Button type="submit" variant="sun" size="lg" className="h-14 rounded-full text-base shadow-float" disabled={mutation.isPending || outside}>
+      <Button type="submit" variant="sun" size="lg" className="h-14 rounded-full text-base shadow-float" disabled={mutation.isPending}>
         {mutation.isPending ? "Placing order…" : "Place order"}
       </Button>
       </div>
@@ -507,7 +497,7 @@ function OrderPage() {
                 <p className="text-xs font-bold uppercase tracking-wide text-primary">Delivery address</p>
                 <p data-testid="confirm-address" className="mt-1 text-sm font-medium">
                   {formatFullAddress({ address: review.input.address, locality: review.input.locality, pin_code: review.input.pinCode })}
-                  {review.input.landmark ? ` · near ${review.input.landmark}` : ""}
+                  {review.input.landmark ? ` · ${review.input.landmark}` : ""}
                 </p>
               </div>
               <div className="bg-lake rounded-2xl p-4 text-primary-foreground">

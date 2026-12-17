@@ -39,20 +39,51 @@ import { orderInputSchema } from "@/lib/order-schema";
 import { formatFullAddress, isCompleteAddress } from "@/lib/address-schema";
 
 describe("delivery address on an order", () => {
-  const order = { customerName: "Saqib Ali", phone: "9622953994", address: "House 12, Residency Road", locality: "Rajbagh", pinCode: "190008", landmark: "", quantity: 1, newJars: 0, lat: 34.07, lng: 74.82 };
-  it("requires the full address, locality and a 6-digit PIN code", () => {
+  const order = { customerName: "Saqib Ali", phone: "9622953994", address: "Residency Road, Lal Chowk, Srinagar", locality: "Lal Chowk", city: "Srinagar", pinCode: "190001", formattedAddress: "Residency Road, Lal Chowk, Srinagar, Jammu and Kashmir 190001", placeId: null, components: [], landmark: "", quantity: 1, newJars: 0, lat: 34.07, lng: 74.82 };
+  it("requires a readable address and an exact pin; PIN code and locality only where Google has them", () => {
     expect(orderInputSchema.safeParse(order).success).toBe(true);
     expect(orderInputSchema.safeParse({ ...order, address: "" }).success).toBe(false);
-    expect(orderInputSchema.safeParse({ ...order, locality: "" }).success).toBe(false);
     expect(orderInputSchema.safeParse({ ...order, pinCode: "19000" }).success).toBe(false);
-    expect(orderInputSchema.safeParse({ ...order, pinCode: "" }).success).toBe(false);
+    expect(orderInputSchema.safeParse({ ...order, pinCode: "", locality: "" }).success).toBe(true);
+    const { lat: _lat, ...noPin } = order;
+    expect(orderInputSchema.safeParse(noPin).success).toBe(false);
   });
-  it("reuses a saved address only when it has locality and PIN code", () => {
-    expect(isCompleteAddress({ address: "House 12, Residency Road", locality: "Rajbagh", pin_code: "190008" })).toBe(true);
-    expect(isCompleteAddress({ address: "House 12, Residency Road", locality: "", pin_code: "" })).toBe(false);
+  it("reuses a saved address once it has a readable address", () => {
+    expect(isCompleteAddress({ address: "Residency Road, Lal Chowk, Srinagar" })).toBe(true);
+    expect(isCompleteAddress({ address: "" })).toBe(false);
   });
-  it("shows address, locality and PIN code together", () => {
+  it("shows the address with its PIN code and never repeats the area", () => {
     expect(formatFullAddress({ address: "House 12, Residency Road", locality: "Rajbagh", pin_code: "190008" })).toBe("House 12, Residency Road, Rajbagh – 190008");
+    expect(formatFullAddress({ address: "Residency Road, Lal Chowk, Srinagar", locality: "Lal Chowk", pin_code: "190001" })).toBe("Residency Road, Lal Chowk, Srinagar – 190001");
+    expect(formatFullAddress({ address: "Khunmoh, Srinagar", locality: "Khunmoh", pin_code: "" })).toBe("Khunmoh, Srinagar");
+  });
+});
+
+import { summarizeGeocode } from "@/lib/geocode-format";
+import { stopNavigationUrl } from "@/lib/route";
+
+describe("address from a Google Maps pin", () => {
+  const part = (long_name: string, ...types: string[]) => ({ long_name, types });
+  const common = [part("Maisuma", "neighborhood", "political"), part("Kothi Bagh", "sublocality", "sublocality_level_1"), part("Srinagar", "locality", "political"), part("Jammu and Kashmir", "administrative_area_level_1"), part("190001", "postal_code")];
+  it("puts the road first, then the neighbourhood and the city", () => {
+    const place = summarizeGeocode([
+      { types: ["plus_code"], formatted_address: "3RC5+VH Srinagar", address_components: [part("3RC5+VH", "plus_code")] },
+      { types: ["street_address"], formatted_address: "Residency Road, Maisuma, Srinagar, Jammu and Kashmir 190001", place_id: "abc", address_components: [part("Residency Road", "route"), ...common] },
+    ]);
+    expect(place?.address).toBe("Residency Road, Maisuma, Srinagar");
+    expect(place?.pinCode).toBe("190001");
+    expect(place?.city).toBe("Srinagar");
+    expect(place?.placeId).toBe("abc");
+  });
+  it("uses the most exact area names when there is no road name", () => {
+    const place = summarizeGeocode([{ types: ["premise"], formatted_address: "31, Maisuma, Kothi Bagh, Srinagar", address_components: [part("31", "premise"), part("Unnamed Road", "route"), ...common] }]);
+    expect(place?.address).toBe("Maisuma, Kothi Bagh, Srinagar");
+  });
+  it("gives no address when Google only returns a plus code", () => {
+    expect(summarizeGeocode([{ types: ["plus_code"], formatted_address: "3RC5+VH Srinagar", address_components: [] }])).toBeNull();
+  });
+  it("sends the driver to the exact pin, not the written address", () => {
+    expect(stopNavigationUrl({ lat: 34.0723814, lng: 74.8087903 })).toBe("https://www.google.com/maps/dir/?api=1&destination=34.0723814,74.8087903&travelmode=driving");
   });
 });
 

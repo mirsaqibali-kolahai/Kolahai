@@ -40,6 +40,10 @@ export const placeOrder = createServerFn({ method: "POST" })
         address: data.address,
         locality: data.locality,
         pin_code: data.pinCode,
+        city: data.city,
+        formatted_address: data.formattedAddress,
+        place_id: data.placeId,
+        address_components: data.components,
         landmark: data.landmark,
         lat: data.lat,
         lng: data.lng,
@@ -71,6 +75,11 @@ export const placeOrder = createServerFn({ method: "POST" })
       _landmark: data.landmark,
       _lat: data.lat,
       _lng: data.lng,
+      _formatted_address: data.formattedAddress,
+      _city: data.city,
+      // The database accepts no place ID although the generated type marks it as text.
+      _place_id: data.placeId ?? (null as unknown as string),
+      _address_components: data.components,
     });
     if (addressError) console.error("Saving the default delivery address failed", addressError);
     if (profile.address !== data.address || profile.landmark !== data.landmark) {

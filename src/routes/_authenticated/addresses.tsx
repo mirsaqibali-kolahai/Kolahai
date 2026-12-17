@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { CheckCircle2, LocateFixed, MapPin, Pencil, Trash2 } from "lucide-react";
+import { MapPin, Pencil, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
@@ -9,14 +9,12 @@ import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { LocationPicker, type PickedLocation } from "@/components/location-picker";
 import { supabase } from "@/integrations/supabase/client";
-import { myAddressesQuery } from "@/lib/address-queries";
-import { addressInputSchema, formatFullAddress } from "@/lib/address-schema";
-import { getCurrentPosition } from "@/lib/geo";
+import { myAddressesQuery, savedPlace } from "@/lib/address-queries";
+import { addressLabelSchema, formatFullAddress, landmarkSchema } from "@/lib/address-schema";
 import { requireArea } from "@/lib/role-guard";
-import type { Point } from "@/lib/route";
-import { isInSrinagar } from "@/lib/srinagar";
+import type { TablesInsert } from "@/integrations/supabase/types";
 
 export const Route = createFileRoute("/_authenticated/addresses")({
   head: () => ({
@@ -43,30 +41,25 @@ function AddressesPage() {
   const queryClient = useQueryClient();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [label, setLabel] = useState("");
-  const [address, setAddress] = useState("");
   const [landmark, setLandmark] = useState("");
-  const [locality, setLocality] = useState("");
-  const [pinCode, setPinCode] = useState("");
-  const [location, setLocation] = useState<Point | null>(null);
-  const [locating, setLocating] = useState(false);
+  // The confirmed map pin with the address Google Maps returned for it.
+  const [place, setPlace] = useState<PickedLocation | null>(null);
+  const [picking, setPicking] = useState(true);
   const [error, setError] = useState("");
 
-  const outside = location !== null && !isInSrinagar(location.lat, location.lng);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["addresses"] });
 
   function clear() {
     setEditingId(null);
     setLabel("");
-    setAddress("");
     setLandmark("");
-    setLocality("");
-    setPinCode("");
-    setLocation(null);
+    setPlace(null);
+    setPicking(true);
     setError("");
   }
 
   const save = useMutation({
-    mutationFn: async (row: { label: string; address: string; locality: string; pin_code: string; landmark: string; lat: number; lng: number }) => {
+    mutationFn: async (row: TablesInsert<"addresses">) => {
       const { error: e } = editingId
         ? await supabase.from("addresses").update(row).eq("id", editingId)
         : await supabase.from("addresses").insert(row);
@@ -92,38 +85,38 @@ function AddressesPage() {
     onError: () => toast.error("Couldn't remove the address."),
   });
 
-  async function locate() {
-    setLocating(true);
-    try {
-      setLocation(await getCurrentPosition());
-      setError("");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't get your location.");
-    } finally {
-      setLocating(false);
-    }
-  }
-
   function submit(e: FormEvent) {
     e.preventDefault();
-    const parsed = addressInputSchema.safeParse({ label, address, locality, pinCode, landmark });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Check the address.");
+    const name = addressLabelSchema.safeParse(label);
+    if (!name.success) {
+      setError(name.error.issues[0]?.message ?? "Give this address a name.");
       return;
     }
-    if (!location) {
-      setError("Share the location of this address so the driver can find it.");
+    if (!place) {
+      setPicking(true);
+      setError("Choose the location on the map and confirm it.");
       return;
     }
-    if (outside) return;
     setError("");
-    const { pinCode: pin_code, ...rest } = parsed.data;
-    save.mutate({ ...rest, pin_code, lat: location.lat, lng: location.lng });
+    save.mutate({
+      label: name.data,
+      landmark: landmarkSchema.catch("").parse(landmark),
+      // The readable address and the pin are always saved together.
+      address: place.address,
+      locality: place.locality,
+      city: place.city,
+      pin_code: place.pinCode,
+      formatted_address: place.formattedAddress,
+      place_id: place.placeId,
+      address_components: place.components,
+      lat: place.lat,
+      lng: place.lng,
+    });
   }
 
   return (
     <div>
-      <PageBanner icon={MapPin} title="My addresses" text="Saved addresses fill in the booking form for you." />
+      <PageBanner icon={MapPin} title="My addresses" text="Each address is an exact map pin with its Google Maps address." />
       <div className="mt-4 grid items-start gap-5 md:grid-cols-2">
 
       {addresses.length === 0 ? (
@@ -145,7 +138,7 @@ function AddressesPage() {
                 </p>
                 <p className="mt-1 text-sm">
                   {formatFullAddress(a)}
-                  {a.landmark ? <span className="text-muted-foreground"> · near {a.landmark}</span> : null}
+                  {a.landmark ? <span className="text-muted-foreground"> · {a.landmark}</span> : null}
                 </p>
               </div>
               <div className="flex shrink-0">
@@ -156,11 +149,9 @@ function AddressesPage() {
                   onClick={() => {
                     setEditingId(a.id);
                     setLabel(a.label);
-                    setAddress(a.address);
                     setLandmark(a.landmark);
-                    setLocality(a.locality);
-                    setPinCode(a.pin_code);
-                    setLocation({ lat: a.lat, lng: a.lng });
+                    setPlace(savedPlace(a));
+                    setPicking(false);
                     setError("");
                   }}
                 >
@@ -187,41 +178,30 @@ function AddressesPage() {
           <Label htmlFor="addr-label">Name</Label>
           <Input id="addr-label" className="mt-1.5 h-11" placeholder="Home, Shop…" value={label} onChange={(e) => setLabel(e.target.value)} />
         </div>
-        <div>
-          <Label htmlFor="addr-address">Address</Label>
-          <Textarea id="addr-address" className="mt-1.5" rows={2} placeholder="House / shop number, street" value={address} onChange={(e) => setAddress(e.target.value)} />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        {place && !picking ? (
           <div>
-            <Label htmlFor="addr-locality">Locality / area</Label>
-            <Input id="addr-locality" className="mt-1.5 h-11" placeholder="e.g. Rajbagh" value={locality} onChange={(e) => setLocality(e.target.value)} />
-          </div>
-          <div>
-            <Label htmlFor="addr-pin">PIN code</Label>
-            <Input id="addr-pin" className="mt-1.5 h-11" inputMode="numeric" maxLength={6} placeholder="6 digits" value={pinCode} onChange={(e) => setPinCode(e.target.value.replace(/\D/g, ""))} />
-          </div>
-        </div>
-        <div>
-          <Label htmlFor="addr-landmark">Landmark (optional)</Label>
-          <Input id="addr-landmark" className="mt-1.5 h-11" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
-        </div>
-        <div>
-          <Button type="button" variant="secondary" className="h-11 w-full rounded-full" onClick={locate} disabled={locating}>
-            <LocateFixed />
-            {locating ? "Finding you…" : location ? "Update location" : "Use my current location"}
-          </Button>
-          {location && !outside ? (
-            <p className="mt-2 flex items-center gap-1.5 rounded-xl bg-success-soft px-3 py-2 text-sm font-semibold text-success"><CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />Location saved — inside our delivery area.</p>
-          ) : null}
-          {outside ? (
-            <p className="mt-2 text-sm text-destructive">
-              This location is outside Srinagar. We only deliver inside Srinagar.
+            <p className="text-sm font-medium">Location</p>
+            <p className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5 rounded-2xl bg-secondary/60 p-3.5">
+              <MapPin className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+              <span data-testid="picked-address" className="min-w-0 font-semibold">{formatFullAddress({ address: place.address, locality: place.locality, pin_code: place.pinCode })}</span>
             </p>
-          ) : null}
+            <Button type="button" variant="secondary" className="mt-2 h-11 w-full rounded-full" onClick={() => setPicking(true)}><Pencil />Change location</Button>
+          </div>
+        ) : (
+          <LocationPicker
+            key={editingId ?? "new"}
+            initial={place ? { lat: place.lat, lng: place.lng } : null}
+            onConfirm={(next) => { setPlace(next); setPicking(false); setError(""); }}
+            {...(place ? { onCancel: () => setPicking(false), cancelLabel: "Keep current location" } : {})}
+          />
+        )}
+        <div>
+          <Label htmlFor="addr-landmark">House / flat number or landmark (optional)</Label>
+          <Input id="addr-landmark" className="mt-1.5 h-11" maxLength={120} value={landmark} onChange={(e) => setLandmark(e.target.value)} />
         </div>
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
         <div className="flex gap-2">
-          <Button type="submit" className="h-12 flex-1 rounded-full text-base" disabled={save.isPending || outside}>
+          <Button type="submit" className="h-12 flex-1 rounded-full text-base" disabled={save.isPending}>
             {editingId ? "Save changes" : "Save address"}
           </Button>
           {editingId ? (

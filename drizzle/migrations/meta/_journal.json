@@ -141,6 +141,13 @@
       "when": 1797343024017,
       "tag": "0019_new_jar_purchase_and_empty_jar_return",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797505291443,
+      "tag": "0020_google_maps_address_details",
+      "breakpoints": true
     }
   ]
 }

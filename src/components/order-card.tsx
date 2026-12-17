@@ -114,7 +114,7 @@ export function OrderCard({
         <MapPin className={infoIcon} aria-hidden="true" />
         <span>
           {formatFullAddress(order)}
-          {order.landmark ? <span className="text-muted-foreground"> · near {order.landmark}</span> : null}
+          {order.landmark ? <span className="text-muted-foreground"> · {order.landmark}</span> : null}
         </span>
       </p>
       {showCustomer ? <StaffJars order={order} /> : <CustomerJars order={order} />}

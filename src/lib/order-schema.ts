@@ -1,16 +1,14 @@
 import { z } from "zod";
 import { MAX_JARS } from "./pricing";
-import { localitySchema, pinCodeSchema } from "./address-schema";
+import { placeAddressSchema } from "./address-schema";
 
-export const orderInputSchema = z.object({
+/** The delivery address fields are Google Maps' readable address for the confirmed pin (lat/lng). */
+export const orderInputSchema = placeAddressSchema.extend({
   customerName: z.string().trim().min(2, "Enter your name").max(80),
   phone: z
     .string()
     .trim()
     .regex(/^[6-9]\d{9}$/, "Enter a 10-digit mobile number"),
-  address: z.string().trim().min(5, "Enter your full address").max(300),
-  locality: localitySchema,
-  pinCode: pinCodeSchema,
   landmark: z.string().trim().max(120),
   /** The saved address being reused or edited; it becomes the default for future orders. */
   addressId: z.string().uuid().optional(),

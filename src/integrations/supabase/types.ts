@@ -17,7 +17,10 @@ export type Database = {
       addresses: {
         Row: {
           address: string
+          address_components: Json | null
+          city: string
           created_at: string
+          formatted_address: string
           id: string
           is_default: boolean
           label: string
@@ -26,12 +29,16 @@ export type Database = {
           lng: number
           locality: string
           pin_code: string
+          place_id: string | null
           user_id: string
         }
         ComputedFields: never
         Insert: {
           address: string
+          address_components?: Json | null
+          city?: string
           created_at?: string
+          formatted_address?: string
           id?: string
           is_default?: boolean
           label: string
@@ -40,11 +47,15 @@ export type Database = {
           lng: number
           locality?: string
           pin_code?: string
+          place_id?: string | null
           user_id?: string
         }
         Update: {
           address?: string
+          address_components?: Json | null
+          city?: string
           created_at?: string
+          formatted_address?: string
           id?: string
           is_default?: boolean
           label?: string
@@ -53,6 +64,7 @@ export type Database = {
           lng?: number
           locality?: string
           pin_code?: string
+          place_id?: string | null
           user_id?: string
         }
         Relationships: []
@@ -216,6 +228,8 @@ export type Database = {
       orders: {
         Row: {
           address: string
+          address_components: Json | null
+          city: string
           created_at: string
           customer_id: string
           customer_name: string
@@ -224,6 +238,7 @@ export type Database = {
           delivery_instructions: string
           driver_id: string | null
           empties_collected: number | null
+          formatted_address: string
           id: string
           landmark: string
           lat: number
@@ -235,6 +250,7 @@ export type Database = {
           paid_at: string | null
           phone: string
           pin_code: string
+          place_id: string | null
           quantity: number
           route_id: string | null
           rzp_order_id: string | null
@@ -246,6 +262,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address: string
+          address_components?: Json | null
+          city?: string
           created_at?: string
           customer_id: string
           customer_name: string
@@ -254,6 +272,7 @@ export type Database = {
           delivery_instructions?: string
           driver_id?: string | null
           empties_collected?: number | null
+          formatted_address?: string
           id?: string
           landmark?: string
           lat: number
@@ -265,6 +284,7 @@ export type Database = {
           paid_at?: string | null
           phone: string
           pin_code?: string
+          place_id?: string | null
           quantity: number
           route_id?: string | null
           rzp_order_id?: string | null
@@ -275,6 +295,8 @@ export type Database = {
         }
         Update: {
           address?: string
+          address_components?: Json | null
+          city?: string
           created_at?: string
           customer_id?: string
           customer_name?: string
@@ -283,6 +305,7 @@ export type Database = {
           delivery_instructions?: string
           driver_id?: string | null
           empties_collected?: number | null
+          formatted_address?: string
           id?: string
           landmark?: string
           lat?: number
@@ -294,6 +317,7 @@ export type Database = {
           paid_at?: string | null
           phone?: string
           pin_code?: string
+          place_id?: string | null
           quantity?: number
           route_id?: string | null
           rzp_order_id?: string | null
@@ -517,6 +541,9 @@ export type Database = {
       save_default_address: {
         Args: {
           _address: string
+          _address_components?: Json
+          _city?: string
+          _formatted_address?: string
           _id: string
           _label: string
           _landmark: string
@@ -524,6 +551,7 @@ export type Database = {
           _lng: number
           _locality: string
           _pin_code: string
+          _place_id?: string
         }
         Returns: string
       }
