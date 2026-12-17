@@ -13,12 +13,19 @@ export interface CycleSummary {
   newJars: number;
   /** Empty jars due back on confirmed orders: one per refill. */
   empties: number;
+  /** Money already received online on this cycle's orders (refunded or refund-due payments excluded). */
+  onlinePaidPaise: number;
+  onlinePaidOrders: number;
+  /** Money drivers still collect at the door on confirmed orders. */
+  doorDuePaise: number;
+  /** Cancelled orders whose online payment still has to go back. */
+  refundsDue: number;
 }
 
 export type CyclePhase = "active" | "upcoming" | "delivering" | "past" | "undated";
 
 export function emptyCycle(date: string | null): CycleSummary {
-  return { date, total: 0, confirmed: 0, scheduled: 0, onTheWay: 0, delivered: 0, cancelled: 0, jars: 0, newJars: 0, empties: 0 };
+  return { date, total: 0, confirmed: 0, scheduled: 0, onTheWay: 0, delivered: 0, cancelled: 0, jars: 0, newJars: 0, empties: 0, onlinePaidPaise: 0, onlinePaidOrders: 0, doorDuePaise: 0, refundsDue: 0 };
 }
 
 /** Confirmed orders that have not been delivered yet. */

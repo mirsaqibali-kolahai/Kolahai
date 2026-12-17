@@ -287,10 +287,15 @@ export type Database = {
           new_jar_unit_price_paise: number
           order_number: string
           paid_at: string | null
+          payment_method: string
+          payment_status: string
           phone: string
           pin_code: string
           place_id: string | null
           quantity: number
+          razorpay_order_id: string | null
+          razorpay_payment_id: string | null
+          refunded_at: string | null
           route_id: string | null
           rzp_order_id: string | null
           status: string
@@ -322,10 +327,15 @@ export type Database = {
           new_jar_unit_price_paise?: number
           order_number?: string
           paid_at?: string | null
+          payment_method?: string
+          payment_status?: string
           phone: string
           pin_code?: string
           place_id?: string | null
           quantity: number
+          razorpay_order_id?: string | null
+          razorpay_payment_id?: string | null
+          refunded_at?: string | null
           route_id?: string | null
           rzp_order_id?: string | null
           status?: string
@@ -356,10 +366,15 @@ export type Database = {
           new_jar_unit_price_paise?: number
           order_number?: string
           paid_at?: string | null
+          payment_method?: string
+          payment_status?: string
           phone?: string
           pin_code?: string
           place_id?: string | null
           quantity?: number
+          razorpay_order_id?: string | null
+          razorpay_payment_id?: string | null
+          refunded_at?: string | null
           route_id?: string | null
           rzp_order_id?: string | null
           status?: string
@@ -558,10 +573,14 @@ export type Database = {
           confirmed_orders: number
           delivered_orders: number
           delivery_date: string
+          door_due_paise: number
           empties_expected: number
           jars: number
           new_jars: number
           on_the_way_orders: number
+          online_paid_orders: number
+          online_paid_paise: number
+          refund_due_orders: number
           scheduled_orders: number
           total_orders: number
         }[]

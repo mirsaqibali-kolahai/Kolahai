@@ -126,3 +126,20 @@ describe("new jar purchase and empty jar return", () => {
     expect(jarReminder({ quantity: 3, new_jar_quantity: 1 }).newJarNote).toBe("You do not need to return an empty jar for the new jar you are buying on this delivery.");
   });
 });
+
+describe("online payment", () => {
+  it("leaves nothing for the driver to collect once an order is paid online", async () => {
+    const { amountDuePaise } = await import("@/lib/payments");
+    expect(amountDuePaise({ total_paise: 54700, payment_status: "paid" })).toBe(0);
+  });
+  it("collects the full total at the door when the online payment was not completed", async () => {
+    const { amountDuePaise } = await import("@/lib/payments");
+    expect(amountDuePaise({ total_paise: 54700, payment_status: "unpaid" })).toBe(54700);
+  });
+  it("offers online payment only while an unpaid order has not left with a driver", async () => {
+    const { canPayOnline } = await import("@/lib/payments");
+    expect(canPayOnline({ status: "placed", payment_status: "unpaid" })).toBe(true);
+    expect(canPayOnline({ status: "out_for_delivery", payment_status: "unpaid" })).toBe(false);
+    expect(canPayOnline({ status: "placed", payment_status: "paid" })).toBe(false);
+  });
+});

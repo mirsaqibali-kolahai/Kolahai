@@ -1,0 +1,21 @@
+import { useServerFn } from "@tanstack/react-start";
+import { useCallback } from "react";
+import { toast } from "sonner";
+import { confirmOnlinePayment, startOnlinePayment } from "@/lib/payments.functions";
+import { openCheckout } from "@/lib/razorpay-checkout";
+
+/** Pays for one of the customer's orders online. Resolves to whether Razorpay confirmed the money; never throws. */
+export function useOnlinePayment() {
+  const start = useServerFn(startOnlinePayment);
+  const confirm = useServerFn(confirmOnlinePayment);
+  return useCallback(async (orderId: string): Promise<{ paid: boolean; error?: string }> => {
+    try {
+      const started = await start({ data: { orderId } });
+      if (!started.ok) return started.paid ? { paid: true } : { paid: false, error: started.error };
+      await openCheckout(started.checkout, (message) => toast.error(message));
+      return await confirm({ data: { orderId } });
+    } catch {
+      return { paid: false, error: "Online payment isn't available right now. You can pay the driver at your door." };
+    }
+  }, [start, confirm]);
+}

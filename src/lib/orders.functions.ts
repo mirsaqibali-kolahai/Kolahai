@@ -49,6 +49,8 @@ export const placeOrder = createServerFn({ method: "POST" })
         new_jar_unit_price_paise: newJarPricePaise,
         total_paise: orderTotalPaise(data.quantity, data.newJars, newJarPricePaise),
         status: "placed",
+        // Only the customer's choice; the order counts as paid only after Razorpay confirms the money.
+        payment_method: data.paymentMethod,
         // The scheduling trigger checks the pin's delivery zone, the cutoff and that zone's remaining capacity under a lock.
         ...(data.deliveryDate ? { delivery_date: data.deliveryDate } : {}),
       })

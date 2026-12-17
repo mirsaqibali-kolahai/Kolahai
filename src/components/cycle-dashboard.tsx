@@ -13,6 +13,9 @@ import { addDays, formatDeliveryDate, formatLongDeliveryDate } from "@/lib/deliv
 import { deliverySettingsQuery } from "@/lib/delivery-queries";
 import { driversQuery, type Driver } from "@/lib/order-queries";
 import { stopNavigationUrl } from "@/lib/route";
+import { formatRupees } from "@/lib/pricing";
+import { refundCancelledOrder } from "@/lib/payments.functions";
+import { useServerFn } from "@tanstack/react-start";
 
 const PHASE_LABEL: Record<CyclePhase, string> = {
   active: "Current cycle · taking orders",
@@ -108,7 +111,7 @@ export function CycleHeader() {
 }
 
 function CycleStats({ cycle }: { cycle: CycleSummary }) {
-  const stats = [
+  const stats: { label: string; value: string | number; hint: string }[] = [
     { label: "Total orders received", value: cycle.total, hint: "including cancelled" },
     { label: "Confirmed orders", value: cycle.confirmed, hint: "not cancelled" },
     { label: "Pending orders", value: cycle.scheduled, hint: "not yet sent out" },
@@ -118,6 +121,9 @@ function CycleStats({ cycle }: { cycle: CycleSummary }) {
     { label: "Empty jars to collect", value: cycle.empties, hint: "one for every refill" },
     { label: "Pending delivery", value: pendingDelivery(cycle), hint: "not yet delivered" },
     { label: "Delivered", value: cycle.delivered, hint: "successfully delivered" },
+    { label: "Payment received online", value: formatRupees(cycle.onlinePaidPaise), hint: `${cycle.onlinePaidOrders} ${cycle.onlinePaidOrders === 1 ? "order" : "orders"} paid online` },
+    { label: "To collect on delivery", value: formatRupees(cycle.doorDuePaise), hint: "cash or UPI to the driver" },
+    ...(cycle.refundsDue > 0 ? [{ label: "Refunds waiting", value: cycle.refundsDue, hint: "cancelled after paying online" }] : []),
   ];
   return (
     <dl className="grid grid-cols-2 gap-3">
@@ -268,6 +274,16 @@ export function CycleDetail({ date }: { date: string | null }) {
 
 function AdminOrder({ order, drivers, refresh, readOnly }: { order: Order; drivers: Driver[]; refresh: () => Promise<unknown>; readOnly: boolean }) {
   const [driver, setDriver] = useState(order.driver_id ?? "");
+  const sendRefund = useServerFn(refundCancelledOrder);
+  const refund = useMutation({
+    mutationFn: () => sendRefund({ data: { orderId: order.id } }),
+    onSuccess: async (result) => {
+      await refresh();
+      if (result.refunded) toast.success("Refund sent to the customer.");
+      else toast.error("The refund could not be sent. Please try again.");
+    },
+    onError: () => toast.error("The refund could not be sent. Please try again."),
+  });
   const action = useMutation({
     mutationFn: async (kind: "assign" | "cancel" | "deliver") => {
       const result = kind === "assign"
@@ -276,6 +292,11 @@ function AdminOrder({ order, drivers, refresh, readOnly }: { order: Order; drive
         : await supabase.rpc("mark_delivered", { _id: order.id });
       if (result.error) throw result.error;
       if (!result.data) throw new Error("Order already changed");
+      // A cancelled order that was paid online gets its money back straight away.
+      if (kind === "cancel" && order.payment_status === "paid") {
+        const sent = await sendRefund({ data: { orderId: order.id } }).catch(() => ({ refunded: false }));
+        if (!sent.refunded) toast.error("Order cancelled, but the refund could not be sent. Use Send refund on this order.");
+      }
     },
     onSuccess: async () => { await refresh(); toast.success("Order updated."); },
     onError: () => toast.error("Couldn't update the order. Refresh and try again."),
@@ -285,11 +306,12 @@ function AdminOrder({ order, drivers, refresh, readOnly }: { order: Order; drive
     <p className="w-full text-sm">Contact: <a className="font-medium text-primary" href={`tel:+91${order.phone}`}>{order.phone}</a></p>
     <p className="w-full text-xs text-muted-foreground">Driver: {drivers.find((d) => d.userId === order.driver_id)?.email ?? (order.driver_id ? "Previously assigned account" : "Waiting for an available driver")}</p>
     <Button asChild size="sm" variant="outline"><a href={stopNavigationUrl(order)} target="_blank" rel="noreferrer"><Navigation />Open location in Maps</a></Button>
+    {order.payment_status === "refund_due" ? <Button size="sm" disabled={refund.isPending} onClick={() => refund.mutate()}>{refund.isPending ? "Sending refund…" : "Send refund"}</Button> : null}
     {open ? <>
       {!order.delivery_date ? <><select aria-label={`Assign driver for ${order.customer_name}`} value={driver} onChange={(e) => setDriver(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm"><option value="">Return to waiting</option>{drivers.filter((d) => d.userId).map((d) => <option key={d.email} value={d.userId ?? ""}>{d.email}</option>)}</select>
       <Button size="sm" disabled={action.isPending} onClick={() => action.mutate("assign")}>Assign driver</Button></> : <p className="w-full text-xs text-muted-foreground">{order.route_id ? `Saved route · Stop ${order.stop_sequence}` : "Queued for daily route preparation"}</p>}
       <Button size="sm" variant="outline" disabled={action.isPending} onClick={() => action.mutate("cancel")}>Cancel order</Button>
-      {order.status === "out_for_delivery" ? <Button size="sm" variant="secondary" disabled={action.isPending} onClick={() => action.mutate("deliver")}>Delivered &amp; paid</Button> : null}
+      {order.status === "out_for_delivery" ? <Button size="sm" variant="secondary" disabled={action.isPending} onClick={() => action.mutate("deliver")}>{order.payment_status === "paid" ? "Delivered" : "Delivered & paid"}</Button> : null}
     </> : null}
   </OrderCard>;
 }

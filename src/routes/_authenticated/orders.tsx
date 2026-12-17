@@ -1,6 +1,11 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { ClipboardList, X } from "lucide-react";
+import { ClipboardList, CreditCard, X } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useOnlinePayment } from "@/hooks/use-online-payment";
+import { canPayOnline } from "@/lib/payments";
+import { confirmOnlinePayment, refundCancelledOrder } from "@/lib/payments.functions";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
 import { OrderCard } from "@/components/order-card";
@@ -35,16 +40,46 @@ function OrdersPage() {
   const { data: cancellable } = useSuspenseQuery({ ...cancellableOrderIdsQuery(userId), refetchInterval: 60_000 });
   const queryClient = useQueryClient();
 
+  const payOnline = useOnlinePayment();
+  const checkPayment = useServerFn(confirmOnlinePayment);
+  const sendRefund = useServerFn(refundCancelledOrder);
+
+  // A customer who paid in their UPI app may never have returned to the payment screen: ask Razorpay once on opening.
+  const checked = useRef(false);
+  useEffect(() => {
+    if (checked.current) return;
+    checked.current = true;
+    const waiting = orders.filter((o) => o.razorpay_order_id && canPayOnline(o));
+    if (waiting.length === 0) return;
+    void Promise.all(waiting.map((o) => checkPayment({ data: { orderId: o.id } }).catch(() => ({ paid: false })))).then((results) => {
+      if (results.some((r) => r.paid)) void queryClient.invalidateQueries({ queryKey: ["orders"] });
+    });
+  }, [orders, checkPayment, queryClient]);
+
+  const pay = useMutation({
+    mutationFn: (id: string) => payOnline(id),
+    onSuccess: async (outcome) => {
+      await queryClient.invalidateQueries({ queryKey: ["orders"] });
+      if (outcome.paid) toast.success("Payment received. Thank you!");
+      else toast.error(outcome.error ?? "The payment was not completed. You can try again or pay the driver at your door.");
+    },
+  });
+
   const cancel = useMutation({
     mutationFn: async (id: string) => {
       const { data, error } = await supabase.rpc("cancel_order", { _id: id });
       if (error) throw new Error(error.message);
-      return data;
+      // A cancelled order that was paid online gets its money back straight away.
+      const paid = orders.find((o) => o.id === id)?.payment_status === "paid";
+      const refunded = data && paid ? (await sendRefund({ data: { orderId: id } }).catch(() => ({ refunded: false }))).refunded : false;
+      return { done: data, paid, refunded };
     },
-    onSuccess: async (done) => {
+    onSuccess: async ({ done, paid, refunded }) => {
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
-      if (done) toast.success("Order cancelled.");
-      else toast.error("A driver has already taken this order.");
+      if (!done) toast.error("A driver has already taken this order.");
+      else if (!paid) toast.success("Order cancelled.");
+      else if (refunded) toast.success("Order cancelled. Your payment is being refunded to the method you paid with.");
+      else toast.warning("Order cancelled. Your refund is being arranged — Kolahai Blu will send it shortly.", { duration: 10_000 });
     },
     onError: async (e) => {
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
@@ -67,6 +102,13 @@ function OrdersPage() {
         <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
           {orders.map((o) => (
             <OrderCard key={o.id} order={o}>
+              {o.payment_method === "online" && canPayOnline(o) ? (
+                <Button size="sm" className="h-9 rounded-full px-4" disabled={pay.isPending} onClick={() => pay.mutate(o.id)}>
+                  <CreditCard />
+                  {pay.isPending && pay.variables === o.id ? "Opening payment…" : "Pay online now"}
+                </Button>
+              ) : null}
+              {o.payment_status === "refund_due" ? <p className="w-full rounded-2xl bg-sun-soft px-3.5 py-2.5 text-xs font-medium">Your payment for this cancelled order is being refunded.</p> : null}
               {o.status !== "placed" ? null : cancellable.includes(o.id) ? (
                 <Button
                   variant="outline"

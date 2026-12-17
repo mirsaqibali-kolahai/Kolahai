@@ -1,0 +1,60 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { CheckoutDetails } from "./payments";
+
+const orderRef = z.object({ orderId: z.string().uuid() });
+
+type StartResult = { ok: true; checkout: CheckoutDetails } | { ok: false; paid: boolean; error: string };
+
+const UNAVAILABLE = "Online payment isn't available right now. You can pay the driver at your door.";
+
+/** Opens an online payment for one of the caller's own unpaid orders. */
+export const startOnlinePayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => orderRef.parse(d))
+  .handler(async ({ data, context }): Promise<StartResult> => {
+    // Read as the caller: only the customer who placed the order can pay for it.
+    const { data: own, error } = await context.supabase.from("orders").select("id").eq("id", data.orderId).eq("customer_id", context.userId).maybeSingle();
+    if (error || !own) return { ok: false, paid: false, error: "We couldn't find this order." };
+    try {
+      const { openOrderPayment } = await import("./razorpay.server");
+      return await openOrderPayment(own.id);
+    } catch (e) {
+      console.error("startOnlinePayment failed", e instanceof Error ? e.message : e);
+      return { ok: false, paid: false, error: UNAVAILABLE };
+    }
+  });
+
+/** Checks with Razorpay whether one of the caller's own orders has been paid, and records it if so. */
+export const confirmOnlinePayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => orderRef.parse(d))
+  .handler(async ({ data, context }): Promise<{ paid: boolean }> => {
+    const { data: own, error } = await context.supabase.from("orders").select("id").eq("id", data.orderId).eq("customer_id", context.userId).maybeSingle();
+    if (error || !own) return { paid: false };
+    try {
+      const { confirmOrderPayment } = await import("./razorpay.server");
+      return { paid: (await confirmOrderPayment(own.id)) === "paid" };
+    } catch (e) {
+      console.error("confirmOnlinePayment failed", e instanceof Error ? e.message : e);
+      return { paid: false };
+    }
+  });
+
+/** Returns the money for a cancelled paid order. Only an order the caller may see, and only when the database says a refund is due. */
+export const refundCancelledOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => orderRef.parse(d))
+  .handler(async ({ data, context }): Promise<{ refunded: boolean }> => {
+    const { data: visible, error } = await context.supabase.from("orders").select("id,payment_status").eq("id", data.orderId).maybeSingle();
+    if (error || !visible) return { refunded: false };
+    if (visible.payment_status !== "refund_due") return { refunded: visible.payment_status === "refunded" };
+    try {
+      const { refundOrderPayment } = await import("./razorpay.server");
+      return { refunded: (await refundOrderPayment(visible.id)) === "refunded" };
+    } catch (e) {
+      console.error("refundCancelledOrder failed", e instanceof Error ? e.message : e);
+      return { refunded: false };
+    }
+  });

@@ -26,6 +26,7 @@ import { Route as AuthenticatedOrderRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated/orders'
 import { Route as AuthenticatedOwnerRouteImport } from './routes/_authenticated/owner'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as ApiPublicRazorpayWebhookRouteImport } from './routes/api/public/razorpay-webhook'
 import { Route as ApiPublicWaterQualityReportRouteImport } from './routes/api/public/water-quality-report'
 import { Route as ApiPublicJobsDeliveryRoutesRouteImport } from './routes/api/public/jobs/delivery-routes'
 
@@ -113,6 +114,12 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicRazorpayWebhookRoute =
+  ApiPublicRazorpayWebhookRouteImport.update({
+    id: '/api/public/razorpay-webhook',
+    path: '/api/public/razorpay-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWaterQualityReportRoute =
   ApiPublicWaterQualityReportRouteImport.update({
     id: '/api/public/water-quality-report',
@@ -143,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/orders': typeof AuthenticatedOrdersRoute
   '/owner': typeof AuthenticatedOwnerRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/api/public/water-quality-report': typeof ApiPublicWaterQualityReportRoute
   '/api/public/jobs/delivery-routes': typeof ApiPublicJobsDeliveryRoutesRoute
 }
@@ -163,6 +171,7 @@ export interface FileRoutesByTo {
   '/orders': typeof AuthenticatedOrdersRoute
   '/owner': typeof AuthenticatedOwnerRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/api/public/water-quality-report': typeof ApiPublicWaterQualityReportRoute
   '/api/public/jobs/delivery-routes': typeof ApiPublicJobsDeliveryRoutesRoute
 }
@@ -185,6 +194,7 @@ export interface FileRoutesById {
   '/_authenticated/orders': typeof AuthenticatedOrdersRoute
   '/_authenticated/owner': typeof AuthenticatedOwnerRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/api/public/razorpay-webhook': typeof ApiPublicRazorpayWebhookRoute
   '/api/public/water-quality-report': typeof ApiPublicWaterQualityReportRoute
   '/api/public/jobs/delivery-routes': typeof ApiPublicJobsDeliveryRoutesRoute
 }
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/owner'
     | '/profile'
+    | '/api/public/razorpay-webhook'
     | '/api/public/water-quality-report'
     | '/api/public/jobs/delivery-routes'
   fileRoutesByTo: FileRoutesByTo
@@ -227,6 +238,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/owner'
     | '/profile'
+    | '/api/public/razorpay-webhook'
     | '/api/public/water-quality-report'
     | '/api/public/jobs/delivery-routes'
   id:
@@ -248,6 +260,7 @@ export interface FileRouteTypes {
     | '/_authenticated/orders'
     | '/_authenticated/owner'
     | '/_authenticated/profile'
+    | '/api/public/razorpay-webhook'
     | '/api/public/water-quality-report'
     | '/api/public/jobs/delivery-routes'
   fileRoutesById: FileRoutesById
@@ -262,6 +275,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   StaffRoute: typeof StaffRoute
   WaterQualityRoute: typeof WaterQualityRoute
+  ApiPublicRazorpayWebhookRoute: typeof ApiPublicRazorpayWebhookRoute
   ApiPublicWaterQualityReportRoute: typeof ApiPublicWaterQualityReportRoute
   ApiPublicJobsDeliveryRoutesRoute: typeof ApiPublicJobsDeliveryRoutesRoute
 }
@@ -387,6 +401,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/razorpay-webhook': {
+      id: '/api/public/razorpay-webhook'
+      path: '/api/public/razorpay-webhook'
+      fullPath: '/api/public/razorpay-webhook'
+      preLoaderRoute: typeof ApiPublicRazorpayWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/water-quality-report': {
       id: '/api/public/water-quality-report'
       path: '/api/public/water-quality-report'
@@ -439,6 +460,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   StaffRoute: StaffRoute,
   WaterQualityRoute: WaterQualityRoute,
+  ApiPublicRazorpayWebhookRoute: ApiPublicRazorpayWebhookRoute,
   ApiPublicWaterQualityReportRoute: ApiPublicWaterQualityReportRoute,
   ApiPublicJobsDeliveryRoutesRoute: ApiPublicJobsDeliveryRoutesRoute,
 }

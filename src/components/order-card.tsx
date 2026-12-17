@@ -1,9 +1,10 @@
-import { CalendarDays, MapPin, Wallet } from "lucide-react";
+import { BadgeCheck, CalendarDays, MapPin, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 import { JarImage } from "@/components/jar-image";
 import { Badge } from "@/components/ui/badge";
 import type { Tables } from "@/integrations/supabase/types";
 import { formatRupees } from "@/lib/pricing";
+import { amountDuePaise, paymentLabel } from "@/lib/payments";
 import { formatDeliveryDate } from "@/lib/delivery-planner";
 import { formatFullAddress } from "@/lib/address-schema";
 import { ORDER_KIND_LABEL, describeJars, emptiesExpected, newJarsToDeliver, orderKind, refillCount } from "@/lib/order-jars";
@@ -124,10 +125,10 @@ export function OrderCard({
           <span>Delivery: {formatDeliveryDate(order.delivery_date)}</span>
         </p>
       ) : null}
-      <p className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl bg-secondary/70 px-3.5 py-2.5 text-sm font-semibold">
+      <p data-testid="payment-line" className={`mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-semibold ${order.payment_status === "paid" ? "bg-success-soft text-success" : "bg-secondary/70"}`}>
         <span className="flex items-center gap-2">
-          <Wallet className="size-4 text-primary" aria-hidden="true" />
-          {order.status === "delivered" ? "Paid to driver: " : "Pay the driver: "}
+          {order.payment_status === "paid" ? <BadgeCheck className="size-4" aria-hidden="true" /> : <Wallet className="size-4 text-primary" aria-hidden="true" />}
+          {paymentLabel(order)}{showCustomer && order.payment_status === "paid" ? ` · collect ${formatRupees(amountDuePaise(order))}` : ""}:{" "}
         </span>
         <span className="font-display text-lg font-extrabold">{formatRupees(order.total_paise)}</span>
       </p>

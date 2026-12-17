@@ -55,3 +55,4 @@ use the editor.
 - Admin dashboard is per delivery cycle: `delivery_cycle_clock()` (DB clock + cutoff) names the active date, `delivery_cycle_summaries()` aggregates, `src/lib/delivery-cycles.ts` decides phase/read-only; the cycle is in the `/owner` URL.
 - `orders` is in the realtime publication; only the admin dashboard subscribes (`useOrdersLive` + a minute refresh).
 - Order export and jar-quantity rules live in `src/lib/AGENTS.md`.
+- Online payment (Razorpay) rules live in `src/lib/AGENTS.md`.

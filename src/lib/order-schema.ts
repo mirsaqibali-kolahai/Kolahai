@@ -22,6 +22,8 @@ export const orderInputSchema = placeAddressSchema.extend({
   lng: z.number().min(-180).max(180),
   /** The delivery day the customer confirmed; the database re-checks it. */
   deliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  /** Pay the driver at the door, or pay online after the order is booked. Older app versions send nothing. */
+  paymentMethod: z.enum(["cod", "online"]).default("cod"),
 }).refine((o) => o.newJars <= o.quantity, { path: ["newJars"], message: "New jars cannot be more than the jars ordered" });
 
 export type OrderInput = z.infer<typeof orderInputSchema>;

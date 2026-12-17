@@ -16,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { deliveryOrdersQuery } from "@/lib/order-queries";
 import { savedDriverRoutesQuery } from "@/lib/delivery-queries";
 import { formatRupees } from "@/lib/pricing";
+import { amountDuePaise } from "@/lib/payments";
 import { formatFullAddress } from "@/lib/address-schema";
 import { routeNavigationUrl, stopNavigationUrl } from "@/lib/route";
 import { formatDeliveryDate, localDeliveryDate } from "@/lib/delivery-planner";
@@ -43,7 +44,7 @@ function DeliveriesPage() {
   const next = ordered[0];
   const active = savedRoutes.find((r) => r.id === next?.route_id);
   const remaining = active ? ordered.filter((o) => o.route_id === active.id) : ordered;
-  const total = remaining.reduce((sum, o) => sum + o.total_paise, 0);
+  const total = remaining.reduce((sum, o) => sum + amountDuePaise(o), 0);
   const jars = remaining.reduce((sum, o) => sum + o.quantity, 0);
   const factory = active ? { lat: active.factory_lat, lng: active.factory_lng } : undefined;
   const startUrl = routeNavigationUrl(remaining, factory);
@@ -53,7 +54,7 @@ function DeliveriesPage() {
     const { data, error } = await supabase.rpc("mark_delivered", { _id: id, _empties: collected });
     if (error) throw error;
     if (!data) throw new Error("This delivery changed. Refresh your route.");
-  }, onSuccess: async () => { await refresh(); toast.success("Delivered and paid. Next stop is ready."); }, onError: (e) => toast.error(e.message) });
+  }, onSuccess: async () => { await refresh(); toast.success("Delivery completed. Next stop is ready."); }, onError: (e) => toast.error(e.message) });
 
   return <div className="pt-2">
     <div className="flex items-center justify-between gap-3"><h1 className="text-3xl font-bold">My deliveries</h1><Button variant="outline" size="icon" aria-label="Refresh deliveries" disabled={isFetching} onClick={() => void refresh()}><RefreshCw /></Button></div>
@@ -66,7 +67,7 @@ function DeliveriesPage() {
         <Button asChild variant="outline" className="h-11 flex-1"><a href={`tel:+91${next.phone}`}><Phone />Call customer</a></Button>
         <CompleteDelivery key={next.id} order={next} pending={deliver.isPending} onConfirm={(collected) => deliver.mutate({ id: next.id, collected })} />
       </OrderCard></section>
-      {remaining.length > 1 ? <section className="mt-6"><h2 className="text-lg font-semibold">Coming next</h2><ol className="mt-3 divide-y divide-border">{remaining.slice(1).map((o, i) => <li key={o.id} className="flex gap-3 py-3"><span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground">{o.stop_sequence ?? i + 2}</span><div className="min-w-0"><p className="text-xs font-bold text-primary">{o.order_number}</p><p className="break-words font-semibold">{o.customer_name}</p><p className="text-sm text-muted-foreground">{formatFullAddress(o)}{o.landmark ? ` · near ${o.landmark}` : ""}</p><p className="mt-1 text-sm">{describeJars(o)} · collect {emptiesExpected(o)} empty · {formatRupees(o.total_paise)}</p></div></li>)}</ol></section> : null}
+      {remaining.length > 1 ? <section className="mt-6"><h2 className="text-lg font-semibold">Coming next</h2><ol className="mt-3 divide-y divide-border">{remaining.slice(1).map((o, i) => <li key={o.id} className="flex gap-3 py-3"><span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground">{o.stop_sequence ?? i + 2}</span><div className="min-w-0"><p className="text-xs font-bold text-primary">{o.order_number}</p><p className="break-words font-semibold">{o.customer_name}</p><p className="text-sm text-muted-foreground">{formatFullAddress(o)}{o.landmark ? ` · near ${o.landmark}` : ""}</p><p className="mt-1 text-sm">{describeJars(o)} · collect {emptiesExpected(o)} empty · {o.payment_status === "paid" ? "paid online, collect ₹0" : formatRupees(amountDuePaise(o))}</p></div></li>)}</ol></section> : null}
     </>}
   </div>;
 }
@@ -83,7 +84,7 @@ function CompleteDelivery({ order, pending, onConfirm }: { order: Order; pending
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Complete delivery</AlertDialogTitle>
-          <AlertDialogDescription>{describeJars(order)} delivered to {order.customer_name} and {formatRupees(order.total_paise)} collected?</AlertDialogDescription>
+          <AlertDialogDescription>{describeJars(order)} delivered to {order.customer_name}{order.payment_status === "paid" ? ". Already paid online — collect no money." : ` and ${formatRupees(amountDuePaise(order))} collected?`}</AlertDialogDescription>
         </AlertDialogHeader>
         <div>
           <Label htmlFor="empties-collected">Empty jars collected</Label>

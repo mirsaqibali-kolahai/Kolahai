@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarDays, Check, CircleCheck, Droplets, MapPin, Pencil, ReceiptText, Recycle, UserRound, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarDays, Check, CircleCheck, CreditCard, Droplets, MapPin, Pencil, ReceiptText, Recycle, UserRound, Wallet, type LucideIcon } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { JarImage } from "@/components/jar-image";
 import { QuantityStepper } from "@/components/product-card";
@@ -18,6 +18,8 @@ import { formatFullAddress, isCompleteAddress } from "@/lib/address-schema";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { orderInputSchema } from "@/lib/order-schema";
 import { placeOrder } from "@/lib/orders.functions";
+import { useOnlinePayment } from "@/hooks/use-online-payment";
+import type { PaymentMethod } from "@/lib/payments";
 import { JAR_PRICE_PAISE, MAX_JARS, formatRupees, newJarChargePaise, waterChargePaise } from "@/lib/pricing";
 import { jarReminder, refillCount } from "@/lib/order-jars";
 import { myOrdersQuery } from "@/lib/order-queries";
@@ -133,6 +135,8 @@ function OrderPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const submitOrder = useServerFn(placeOrder);
+  const payOnline = useOnlinePayment();
+  const [payment, setPayment] = useState<PaymentMethod>("cod");
   const { data: pastOrders } = useSuspenseQuery(myOrdersQuery(userId));
   // The admin sets the new jar price; without one, only refills can be ordered.
   const newJarPrice = deliverySettings.new_jar_price_paise ?? 0;
@@ -230,7 +234,16 @@ function OrderPage() {
         return;
       }
       await Promise.all([queryClient.invalidateQueries({ queryKey: ["orders"] }), queryClient.invalidateQueries({ queryKey: ["delivery-availability"] }), queryClient.invalidateQueries({ queryKey: ["addresses"] }), queryClient.invalidateQueries({ queryKey: ["profile"] })]);
-      toast.success(result.deliveryDate ? `Order ${result.orderNumber} confirmed for ${formatLongDeliveryDate(result.deliveryDate)}.` : `Order ${result.orderNumber} scheduled.`);
+      const booked = result.deliveryDate ? `Order ${result.orderNumber} confirmed for ${formatLongDeliveryDate(result.deliveryDate)}.` : `Order ${result.orderNumber} scheduled.`;
+      if (variables.data.paymentMethod === "online") {
+        // The order is already booked; an unfinished payment leaves it payable from My orders or at the door.
+        const outcome = await payOnline(result.orderId);
+        await queryClient.invalidateQueries({ queryKey: ["orders"] });
+        if (outcome.paid) toast.success(`Payment received. ${booked}`);
+        else toast.warning(`${booked} ${outcome.error ?? "The online payment was not completed. You can pay from My orders or pay the driver at your door."}`, { duration: 10_000 });
+      } else {
+        toast.success(booked);
+      }
       await navigate({ to: "/orders" });
     },
     onError: () => toast.error("We couldn't place your order. Please try again."),
@@ -272,6 +285,7 @@ function OrderPage() {
       ...(newJars > 0 ? { newJarPricePaise: newJarPrice } : {}),
       lat: place.lat,
       lng: place.lng,
+      paymentMethod: payment,
     });
     if (!parsed.success) {
       const next: Record<string, string> = {};
@@ -489,18 +503,35 @@ function OrderPage() {
           Order summary
         </p>
         {kind ? <PriceBreakdown quantity={quantity} newJars={newJars} newJarPrice={newJarPrice} /> : null}
+        <fieldset className="mt-4">
+          <legend className="mb-2 text-sm font-bold">How would you like to pay?</legend>
+          <div className="grid gap-2" role="radiogroup" aria-label="Payment method">
+            {([
+              { id: "cod", icon: Wallet, title: "Pay on delivery", text: "Cash or UPI to the driver at your door." },
+              { id: "online", icon: CreditCard, title: "Pay online now", text: "UPI, cards or netbanking, right after you confirm." },
+            ] as const).map((o) => (
+              <button key={o.id} type="button" role="radio" aria-checked={payment === o.id} onClick={() => setPayment(o.id)} className={`grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-3.5 py-3 ${optionClass(payment === o.id)}`}>
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-card text-primary"><o.icon className="size-5" aria-hidden="true" /></span>
+                <span className="min-w-0 pr-5">
+                  <span className="block font-display font-bold">{o.title}</span>
+                  <span className="block text-xs text-muted-foreground">{o.text}</span>
+                </span>
+                {payment === o.id ? tick : null}
+              </button>
+            ))}
+          </div>
+        </fieldset>
         <div className="bg-lake mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl px-4 py-3 text-primary-foreground">
-          <span className="text-sm font-semibold">Pay the driver on delivery</span>
+          <span className="text-sm font-semibold">{payment === "online" ? "Pay online after confirming" : "Pay the driver on delivery"}</span>
           <span data-testid="total" className="font-display text-3xl font-extrabold">
             {kind ? formatRupees(waterChargePaise(quantity) + newJarChargePaise(newJars, newJarPrice)) : "—"}
           </span>
         </div>
-        <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><Wallet className="size-4 shrink-0 text-primary" aria-hidden="true" />Cash or UPI at your door.</p>
         {kind ? <p data-testid="empties-due" className="mt-2 flex items-start gap-2 rounded-xl bg-sun-soft px-3 py-2 text-sm font-semibold"><Recycle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span>{quantity - newJars > 0 ? `Empty jars to hand to the driver: ${quantity - newJars}` : "No empty jar to return on this delivery."}</span></p> : null}
       </div>
 
       <Button type="submit" variant="sun" size="lg" className="h-14 rounded-full text-base shadow-float" disabled={mutation.isPending}>
-        {mutation.isPending ? "Placing order…" : "Place order"}
+        {mutation.isPending ? (payment === "online" ? "Booking and opening payment…" : "Placing order…") : "Place order"}
       </Button>
       </div>
 
@@ -513,7 +544,7 @@ function OrderPage() {
                 <AlertDialogDescription>
                   {review.mode === "full"
                     ? fullyBookedMessage(localDeliveryDate(), review.fullDate, review.date)
-                    : "Check your order below. You pay the driver at your door."}
+                    : review.input.paymentMethod === "online" ? "Check your order below. The secure payment screen opens after you confirm." : "Check your order below. You pay the driver at your door."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <ReviewJars quantity={review.input.quantity} newJars={review.input.newJars} newJarPrice={review.input.newJarPricePaise ?? 0} />
@@ -530,7 +561,7 @@ function OrderPage() {
               </div>
               <AlertDialogFooter>
                 <AlertDialogCancel className="h-11 rounded-full">{review.mode === "full" ? "Cancel and return to ordering" : "Go back"}</AlertDialogCancel>
-                <AlertDialogAction className="h-11 rounded-full" onClick={confirmReview}>{review.mode === "full" ? "Proceed with this delivery date" : "Confirm order"}</AlertDialogAction>
+                <AlertDialogAction className="h-11 rounded-full" onClick={confirmReview}>{review.mode === "full" ? "Proceed with this delivery date" : review.input.paymentMethod === "online" ? "Confirm and pay online" : "Confirm order"}</AlertDialogAction>
               </AlertDialogFooter>
             </>
           ) : null}

@@ -1,7 +1,7 @@
 import type { Tables } from "@/integrations/supabase/types";
 import { ORDER_KIND_LABEL, describeJars, emptiesExpected, orderKind, refillCount } from "./order-jars";
 
-type ExportOrder = Pick<Tables<"orders">, "order_number" | "customer_name" | "phone" | "address" | "locality" | "pin_code" | "landmark" | "quantity" | "new_jar_quantity" | "new_jar_unit_price_paise" | "total_paise" | "status" | "delivery_date">;
+type ExportOrder = Pick<Tables<"orders">, "order_number" | "customer_name" | "phone" | "address" | "locality" | "pin_code" | "landmark" | "quantity" | "new_jar_quantity" | "new_jar_unit_price_paise" | "total_paise" | "status" | "delivery_date" | "payment_status">;
 
 export const EXPORT_HEADERS = [
   "Order Number", "Customer Name", "Customer Contact Number", "Complete Delivery Address", "Locality / Area", "PIN Code",
@@ -45,7 +45,7 @@ export function exportRow(order: ExportOrder, customerType: string | null): (str
     emptiesExpected(order),
     (order.new_jar_quantity * order.new_jar_unit_price_paise) / 100,
     order.total_paise / 100,
-    order.status === "delivered" ? "Paid to driver" : "Pay on delivery",
+    order.payment_status === "paid" ? "Paid online" : order.payment_status === "refund_due" ? "Refund due" : order.payment_status === "refunded" ? "Refunded" : order.status === "delivered" ? "Paid to driver" : "Pay on delivery",
     STATUS_LABEL[order.status] ?? order.status,
     order.delivery_date ? longDate(order.delivery_date) : "",
     "",
