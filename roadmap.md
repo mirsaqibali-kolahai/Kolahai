@@ -7,8 +7,10 @@
 - Saved delivery address: first order collects address, locality, PIN and GPS; later orders reuse it; "Change Delivery Address" updates the default; orders keep their own copy.
 - Admin dashboard rebuilt around delivery cycles: Live Operations (active cycle, countdown to cutoff, live updates), Delivery Cycle History with read-only past cycles, per-cycle Excel export.
 - New jar purchase and empty jar return: Water Refill / Water with New Jar at checkout, admin-set jar price (₹250), price breakdown and empty-jar reminder, admin labels and counts, Excel breakdown, driver records empties collected.
+- Complete Kolahai Blu visual redesign: homepage, customer home, booking, orders, login/registration, password screens, addresses, profile/onboarding and water quality. Phone and desktop checks passed, including customer ordering/cancellation and every admin section; 43 automated tests and typecheck passed.
+- Driver live check passed: assigned jar counts, address/navigation links, empty-count validation and delivery completion persisted correctly.
+- Removed earlier test orders KB-000024, KB-000025 and KB-000029, their two test addresses, and all order/address/role rows created by the final checks.
 
 ## Open
-- Delete test leftovers once the data tool is back from maintenance (was down until 15:00 UTC, 15 Dec 2026): cancelled test orders KB-000024 (id f2b24010-3338-4152-859c-f699a49998d7) and KB-000025 (id c3467680-cd4e-4f91-8b9a-122fc74a1e74), and the address rows of test user 417b2b92-4431-4c7c-8202-b2d572a97539.
-- Check the driver screen live (jar counts, entering empties collected, completing a delivery): could not be set up on 15 Dec 2026 because the data tool was down.
+- Owner decision: new jar setting remains ₹249 (verified 17 Dec 2026), differing from the earlier ₹250 instruction. Left untouched because the redesign explicitly must not change prices.
 - Collect payments from customers (owner asked on 15 Dec 2026; still undecided — customers currently pay the driver at the door).
