@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Facebook, LogOut, Phone } from "lucide-react";
+import { Facebook, Instagram, LogOut, Phone } from "lucide-react";
 import { BrandName, JarMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
@@ -98,6 +98,16 @@ export function SiteFooter({ phone, fssai }: { phone: string; fssai: string }) {
           >
             <Facebook className="size-4" aria-hidden="true" />
             Facebook
+          </a>
+          <a
+            href="https://www.instagram.com/kolahaiblu?knvt=MWplb3lsMTNyMjF5cw=="
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Connect with Kolahai Blu on Instagram (opens in a new tab)"
+            className={footerLink}
+          >
+            <Instagram className="size-4" aria-hidden="true" />
+            Instagram
           </a>
           {phone ? (
             <a href={`tel:${phone}`} className={footerLink}>
