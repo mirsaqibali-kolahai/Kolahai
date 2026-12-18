@@ -58,3 +58,20 @@ export const refundCancelledOrder = createServerFn({ method: "POST" })
       return { refunded: false };
     }
   });
+
+
+/** Admin payment check: asks Razorpay again whether an order has been paid, through the same confirmation every other path uses. */
+export const adminCheckPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => orderRef.parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: boolean; paid: boolean }> => {
+    const { data: isAdmin, error } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (error || !isAdmin) throw new Error("Only the owner can check payments.");
+    try {
+      const { confirmOrderPayment } = await import("./razorpay.server");
+      return { ok: true, paid: (await confirmOrderPayment(data.orderId)) === "paid" };
+    } catch (e) {
+      console.error("adminCheckPayment failed", e instanceof Error ? e.message : e);
+      return { ok: false, paid: false };
+    }
+  });

@@ -176,6 +176,13 @@
       "when": 1797610107123,
       "tag": "0024_guest_checkout_public_delivery_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797622194946,
+      "tag": "0025_admin_payment_overview",
+      "breakpoints": true
     }
   ]
 }

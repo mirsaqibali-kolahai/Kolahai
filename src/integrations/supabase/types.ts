@@ -503,6 +503,20 @@ export type Database = {
     Functions: {
       add_driver: { Args: { _email: string }; Returns: undefined }
       admin_cancel_order: { Args: { _id: string }; Returns: boolean }
+      admin_payment_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          incomplete_orders: number
+          paid_orders: number
+          paid_paise: number
+          pending_orders: number
+          pending_paise: number
+          refund_due_orders: number
+          refund_due_paise: number
+          refunded_orders: number
+          refunded_paise: number
+        }[]
+      }
       assign_order: {
         Args: { _driver?: string; _id: string }
         Returns: boolean

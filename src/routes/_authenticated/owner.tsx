@@ -20,11 +20,15 @@ import { BusinessSettings, NewJarPriceSettings, ReportManager } from "@/componen
 import { useServerFn } from "@tanstack/react-start";
 import { authorizeDriver } from "@/lib/profile.functions";
 import { waterQualityReportsQuery } from "@/lib/profile-queries";
+import { CriticalAlerts, PaymentMonitor, SystemHealth } from "@/components/system-health";
+import { onlinePaymentOrdersQuery, paymentOverviewQuery } from "@/lib/payment-queries";
 import { deliverySettingsQuery, deliveryBatchesQuery, deliveryZonesQuery, vehicleSettingsQuery } from "@/lib/delivery-queries";
 
 const VIEWS = [
   { id: "live", label: "Live Operations" },
   { id: "history", label: "Delivery Cycle History" },
+  { id: "health", label: "System health" },
+  { id: "payments", label: "Payments" },
   { id: "drivers", label: "Drivers" },
   { id: "zones", label: "Delivery zones" },
   { id: "customers", label: "Customers" },
@@ -66,6 +70,8 @@ export const Route = createFileRoute("/_authenticated/owner")({
     context.queryClient.ensureQueryData(vehicleSettingsQuery),
     context.queryClient.ensureQueryData(deliveryZonesQuery),
     context.queryClient.ensureQueryData(waterQualityReportsQuery),
+    context.queryClient.ensureQueryData(paymentOverviewQuery),
+    context.queryClient.ensureQueryData(onlinePaymentOrdersQuery),
     ]);
   },
   component: OwnerDashboard,
@@ -121,11 +127,14 @@ function OwnerDashboard() {
       </div>
       <p className="mt-1 text-sm text-muted-foreground">One delivery cycle at a time · Srinagar</p>
       <CycleHeader />
+      <CriticalAlerts />
       <div className="mt-6 flex flex-wrap gap-2 border-b border-border pb-3" role="tablist" aria-label="Admin sections">
         {VIEWS.map((v) => <Button key={v.id} asChild role="tab" aria-selected={view === v.id} variant={view === v.id ? "default" : "ghost"}><Link to="/owner" search={v.id === "live" ? {} : { view: v.id }}>{v.label}</Link></Button>)}
       </div>
       {view === "live" ? <section className="mt-5"><LiveOperations /></section> : null}
       {view === "history" ? <section className="mt-5">{chosen ? <CycleDetail key={chosen} date={cycleFromParam(chosen)} /> : <CycleHistory />}</section> : null}
+      {view === "health" ? <section className="mt-5"><SystemHealth /></section> : null}
+      {view === "payments" ? <section className="mt-5"><PaymentMonitor /></section> : null}
       {view === "lab reports" ? <section className="mt-5"><ReportManager /></section> : null}
       {view === "settings" ? <section className="mt-5"><div className="space-y-8"><NewJarPriceSettings /><BusinessSettings /></div></section> : null}
       {view === "zones" ? <section className="mt-5"><DeliveryZones /></section> : null}
