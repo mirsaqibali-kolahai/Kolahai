@@ -2,10 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CheckoutSignIn } from "@/components/checkout-sign-in";
-const state = vi.hoisted(() => ({ auth: { user: null as { id: string; email: string } | null, role: null as "customer" | "admin" | null, isLoading: false }, profile: { customer_type: null as "residential" | null }, save: vi.fn(), send: vi.fn(), google: vi.fn() }));
+const state = vi.hoisted(() => ({ auth: { user: null as { id: string; email: string } | null, role: null as "customer" | "admin" | null, isLoading: false }, profile: { customer_type: null as "residential" | null }, save: vi.fn(), send: vi.fn(), verify: vi.fn(), google: vi.fn() }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => state.auth }));
 vi.mock("@/integrations/lovable", () => ({ lovable: { auth: { signInWithOAuth: state.google } } }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { signInWithOtp: state.send } } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { signInWithOtp: state.send, verifyOtp: state.verify } } }));
 vi.mock("@/lib/profile-queries", () => ({ myProfileQuery: (id: string) => ({ queryKey: ["profile", id], queryFn: async () => state.profile }) }));
 vi.mock("@/lib/profile.functions", () => ({ saveCustomerProfile: state.save }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -17,6 +17,35 @@ function mount() {
 beforeEach(() => { state.auth = { user: null, role: null, isLoading: false }; state.profile = { customer_type: null }; vi.clearAllMocks(); state.send.mockResolvedValue({ error: null }); state.save.mockResolvedValue({ ok: true }); state.google.mockResolvedValue({ error: null, redirected: false }); });
 afterEach(cleanup);
 describe("checkout authentication", () => {
+  it("verifies a code for the requested email without placing an order", async () => {
+    state.verify.mockResolvedValue({ error: null });
+    const ready = mount();
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "customer@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send sign-in email" }));
+    fireEvent.change(await screen.findByLabelText("Email verification code"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await waitFor(() => expect(state.verify).toHaveBeenCalledWith({ email: "customer@example.com", token: "123456", type: "email" }));
+    expect(ready).not.toHaveBeenCalled();
+  });
+  it("keeps checkout open when the code is invalid or expired", async () => {
+    state.verify.mockResolvedValue({ error: { status: 403 } });
+    const ready = mount();
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "customer@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send sign-in email" }));
+    fireEvent.change(await screen.findByLabelText("Email verification code"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("invalid or expired");
+    expect(ready).not.toHaveBeenCalled();
+  });
+  it("requires a new email request when the recipient is changed", async () => {
+    mount();
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "customer@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send sign-in email" }));
+    await screen.findByLabelText("Email verification code");
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "other@example.com" } });
+    expect(screen.queryByLabelText("Email verification code")).toBeNull();
+    expect(state.verify).not.toHaveBeenCalled();
+  });
   it("sends a secure sign-in email without placing an order", async () => {
     const ready = mount();
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "customer@example.com" } });

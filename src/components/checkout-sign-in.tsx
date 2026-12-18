@@ -23,6 +23,8 @@ export function CheckoutSignIn({ open, onClose, name, phone, address, landmark, 
   const { data: profile, isPending: profilePending } = useQuery({ ...myProfileQuery(user?.id ?? ""), enabled: !!user && role === "customer" });
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
+  const [sentEmail, setSentEmail] = useState("");
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [type, setType] = useState<"residential" | "business" | null>(null);
@@ -51,8 +53,18 @@ export function CheckoutSignIn({ open, onClose, name, phone, address, landmark, 
     try {
       const { error: authError } = await supabase.auth.signInWithOtp({ email: parsed.data, options: { emailRedirectTo: `${window.location.origin}/order`, shouldCreateUser: true } });
       if (authError) setError(authError.status === 429 ? "Please wait before requesting another sign-in email." : "We couldn't send the sign-in email. Please try again.");
-      else setSent(true);
+      else { setSentEmail(parsed.data); setCode(""); setSent(true); }
     } catch { setError("We couldn't send the sign-in email. Please try again."); }
+    finally { setBusy(false); }
+  }
+  async function verifyCode() {
+    if (!/^\d{6,10}$/.test(code.trim())) { setError("Enter the code from your email."); return; }
+    setBusy(true); setError("");
+    try {
+      const { error: authError } = await supabase.auth.verifyOtp({ email: sentEmail, token: code.trim(), type: "email" });
+      if (authError) setError(authError.status === 429 ? "Please wait before trying again." : "That code is invalid or expired. Check your email or request a new sign-in email.");
+      else { setCode(""); await queryClient.invalidateQueries({ queryKey: ["auth"] }); }
+    } catch { setError("We couldn't verify the code. Please try again."); }
     finally { setBusy(false); }
   }
   function completeProfile() {
@@ -84,9 +96,14 @@ export function CheckoutSignIn({ open, onClose, name, phone, address, landmark, 
       </> : <>
         <Button type="button" variant="outline" className="google-signin h-12 rounded-full" onClick={() => void google()} disabled={busy}>Continue with Google</Button>
         <p className="text-center text-xs text-muted-foreground">or use any email address</p>
-        <div><Label htmlFor="checkout-email">Email address</Label><Input id="checkout-email" type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => { setEmail(e.target.value); setSent(false); }} /></div>
+        <div><Label htmlFor="checkout-email">Email address</Label><Input id="checkout-email" type="email" autoComplete="email" maxLength={254} disabled={busy} value={email} onChange={(e) => { setEmail(e.target.value); setSent(false); setCode(""); setError(""); }} /></div>
         <Button type="button" className="h-12 rounded-full" onClick={() => void sendEmail()} disabled={busy || sent}><Mail />{busy ? "Please wait…" : sent ? "Sign-in email sent" : "Send sign-in email"}</Button>
-        {sent ? <p role="status" className="rounded-2xl bg-secondary p-3 text-sm">Check your inbox and spam folder. Open the secure sign-in link on this device, then return to checkout. Your order has not been placed.</p> : null}
+        {sent ? <>
+          <p role="status" className="rounded-2xl bg-secondary p-3 text-sm">Check your inbox and spam folder. Enter the one-time code if your email contains one, or open its secure sign-in link on this device. Your order has not been placed.</p>
+          <div><Label htmlFor="checkout-code">Email verification code</Label><Input id="checkout-code" inputMode="numeric" autoComplete="one-time-code" maxLength={10} disabled={busy} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} /></div>
+          <Button type="button" onClick={() => void verifyCode()} disabled={busy}>Verify code</Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => { setSent(false); setCode(""); setError(""); }}>Request a new sign-in email</Button>
+        </> : null}
       </>}
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
     </DialogContent>
