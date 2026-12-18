@@ -169,6 +169,13 @@
       "when": 1797608898638,
       "tag": "0023_gps_routes_and_128_zone_capacity",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797610107123,
+      "tag": "0024_guest_checkout_public_delivery_reads",
+      "breakpoints": true
     }
   ]
 }

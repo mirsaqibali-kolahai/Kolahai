@@ -34,8 +34,8 @@ use the editor.
 - Orders are inserted only by the `placeOrder` server function (service client after `requireSupabaseAuth`); `authenticated` has SELECT only on `orders`. Why: customers must never set price or status.
 - Order status changes and driver management go through SECURITY DEFINER SQL functions (`assign_order`, `admin_cancel_order`, `mark_delivered`, `cancel_order`, `add_driver`, `remove_driver`) called with `supabase.rpc`. Why: role checks stay in the database.
 - Existing admin grants are preserved; `claim_roles()` grants only approved driver roles. Read verified accounts through `useAuth`; `requireArea` guards each protected content route before loaders. Why: no public admin bootstrap or cross-role pages.
-- Driver navigation links use the order's stored coordinates (`src/lib/route.ts`). Customer locations are set only via `LocationPicker`; the readable address comes from the auth-checked `lookupPinAddress` server function for the confirmed pin, never typed text. Why: the pin is the source of truth; the server key stays private.
-- Signed-in pages live under `src/routes/_authenticated/` and render inside `AppShell`; public pages wrap themselves in `AppShell`, except the homepage, which is a compact app-first ordering screen using `SiteHeader`/`SiteFooter` from `src/components/site-chrome.tsx`. Driver and admin login links appear only on `/staff`, never on the homepage body.
+- Driver navigation links use the order's stored coordinates (`src/lib/route.ts`). Customer locations are set only via `LocationPicker`; the readable address comes from the public, delivery-zone-checked `lookupPinAddress` server function for the confirmed pin, never typed text. Why: the pin is the source of truth; the server key stays private.
+- Signed-in pages live under `src/routes/_authenticated/` and render inside `AppShell`; public pages wrap themselves in `AppShell`, except the homepage, which is a compact app-first ordering screen using `SiteHeader`/`SiteFooter` from `src/components/site-chrome.tsx`. Driver and admin login links appear in the storefront footer and on `/staff`, never in the homepage body.
 - The homepage's `beforeLoad` sends a signed-in customer to their own dashboard using the same `authQueryOptions` read as `useAuth`; visitors and signed-in staff still get the storefront. Why: returning customers open on their dashboard, and the session only exists in the browser, so the check is a client-side redirect rather than a server gate.
 
 - Shared login screens use existing OAuth and redirect by the database role, never by the selected entry point. Why: selecting Admin cannot grant admin access.
@@ -56,3 +56,5 @@ use the editor.
 - `orders` is in the realtime publication; only the admin dashboard subscribes (`useOrdersLive` + a minute refresh).
 - Order export and jar-quantity rules live in `src/lib/AGENTS.md`.
 - Online payment (Razorpay) rules live in `src/lib/AGENTS.md`.
+
+- `/order` is public; sign-in at confirmation, writes stay authenticated. Drafts expire in 30 minutes. Why: browse freely.

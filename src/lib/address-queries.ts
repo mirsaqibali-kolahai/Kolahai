@@ -35,3 +35,8 @@ export function savedPlace(a: SavedAddress): PlaceAddress & { lat: number; lng: 
     components: addressComponentsSchema.catch([]).parse(a.address_components ?? []),
   };
 }
+
+/** Prefer the flagged default; a sole saved address is a safe fallback. */
+export function initialCheckoutAddress<T extends { is_default: boolean }>(addresses: T[]): T | null {
+  return addresses.find((a) => a.is_default) ?? (addresses.length === 1 ? addresses[0] ?? null : null);
+}

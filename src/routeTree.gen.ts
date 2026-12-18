@@ -15,6 +15,7 @@ import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DriverLoginRouteImport } from './routes/driver-login'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as OrderRouteImport } from './routes/order'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as StaffRouteImport } from './routes/staff'
 import { Route as WaterQualityRouteImport } from './routes/water-quality'
@@ -22,7 +23,6 @@ import { Route as AuthenticatedAddressesRouteImport } from './routes/_authentica
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDeliveriesRouteImport } from './routes/_authenticated/deliveries'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
-import { Route as AuthenticatedOrderRouteImport } from './routes/_authenticated/order'
 import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated/orders'
 import { Route as AuthenticatedOwnerRouteImport } from './routes/_authenticated/owner'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
@@ -59,6 +59,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OrderRoute = OrderRouteImport.update({
+  id: '/order',
+  path: '/order',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -92,11 +97,6 @@ const AuthenticatedDeliveriesRoute = AuthenticatedDeliveriesRouteImport.update({
 const AuthenticatedOnboardingRoute = AuthenticatedOnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedOrderRoute = AuthenticatedOrderRouteImport.update({
-  id: '/order',
-  path: '/order',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedOrdersRoute = AuthenticatedOrdersRouteImport.update({
@@ -139,6 +139,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/driver-login': typeof DriverLoginRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/order': typeof OrderRoute
   '/reset-password': typeof ResetPasswordRoute
   '/staff': typeof StaffRoute
   '/water-quality': typeof WaterQualityRoute
@@ -146,7 +147,6 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliveries': typeof AuthenticatedDeliveriesRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
-  '/order': typeof AuthenticatedOrderRoute
   '/orders': typeof AuthenticatedOrdersRoute
   '/owner': typeof AuthenticatedOwnerRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -160,6 +160,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/driver-login': typeof DriverLoginRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/order': typeof OrderRoute
   '/reset-password': typeof ResetPasswordRoute
   '/staff': typeof StaffRoute
   '/water-quality': typeof WaterQualityRoute
@@ -167,7 +168,6 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliveries': typeof AuthenticatedDeliveriesRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
-  '/order': typeof AuthenticatedOrderRoute
   '/orders': typeof AuthenticatedOrdersRoute
   '/owner': typeof AuthenticatedOwnerRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -183,6 +183,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/driver-login': typeof DriverLoginRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/order': typeof OrderRoute
   '/reset-password': typeof ResetPasswordRoute
   '/staff': typeof StaffRoute
   '/water-quality': typeof WaterQualityRoute
@@ -190,7 +191,6 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/deliveries': typeof AuthenticatedDeliveriesRoute
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
-  '/_authenticated/order': typeof AuthenticatedOrderRoute
   '/_authenticated/orders': typeof AuthenticatedOrdersRoute
   '/_authenticated/owner': typeof AuthenticatedOwnerRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
@@ -206,6 +206,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/driver-login'
     | '/forgot-password'
+    | '/order'
     | '/reset-password'
     | '/staff'
     | '/water-quality'
@@ -213,7 +214,6 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/deliveries'
     | '/onboarding'
-    | '/order'
     | '/orders'
     | '/owner'
     | '/profile'
@@ -227,6 +227,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/driver-login'
     | '/forgot-password'
+    | '/order'
     | '/reset-password'
     | '/staff'
     | '/water-quality'
@@ -234,7 +235,6 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/deliveries'
     | '/onboarding'
-    | '/order'
     | '/orders'
     | '/owner'
     | '/profile'
@@ -249,6 +249,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/driver-login'
     | '/forgot-password'
+    | '/order'
     | '/reset-password'
     | '/staff'
     | '/water-quality'
@@ -256,7 +257,6 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/deliveries'
     | '/_authenticated/onboarding'
-    | '/_authenticated/order'
     | '/_authenticated/orders'
     | '/_authenticated/owner'
     | '/_authenticated/profile'
@@ -272,6 +272,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   DriverLoginRoute: typeof DriverLoginRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  OrderRoute: typeof OrderRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   StaffRoute: typeof StaffRoute
   WaterQualityRoute: typeof WaterQualityRoute
@@ -324,6 +325,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/order': {
+      id: '/order'
+      path: '/order'
+      fullPath: '/order'
+      preLoaderRoute: typeof OrderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -371,13 +379,6 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof AuthenticatedOnboardingRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/order': {
-      id: '/_authenticated/order'
-      path: '/order'
-      fullPath: '/order'
-      preLoaderRoute: typeof AuthenticatedOrderRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/orders': {
@@ -430,7 +431,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDeliveriesRoute: typeof AuthenticatedDeliveriesRoute
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
-  AuthenticatedOrderRoute: typeof AuthenticatedOrderRoute
   AuthenticatedOrdersRoute: typeof AuthenticatedOrdersRoute
   AuthenticatedOwnerRoute: typeof AuthenticatedOwnerRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
@@ -441,7 +441,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDeliveriesRoute: AuthenticatedDeliveriesRoute,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
-  AuthenticatedOrderRoute: AuthenticatedOrderRoute,
   AuthenticatedOrdersRoute: AuthenticatedOrdersRoute,
   AuthenticatedOwnerRoute: AuthenticatedOwnerRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
@@ -457,6 +456,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   DriverLoginRoute: DriverLoginRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  OrderRoute: OrderRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   StaffRoute: StaffRoute,
   WaterQualityRoute: WaterQualityRoute,

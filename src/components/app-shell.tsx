@@ -24,7 +24,7 @@ const CUSTOMER_NAV = [
 
 const ROLE_LABEL = { admin: "Admin", driver: "Driver", customer: null } as const;
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   const { user, isLoading, role } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -32,6 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   async function handleSignOut() {
     await queryClient.cancelQueries();
+    try { sessionStorage.removeItem("kolahai.checkout-draft"); } catch { /* Storage is optional. */ }
     await supabase.auth.signOut();
     // Drop the signed-in account's data, then re-read auth so a page that stays mounted shows the signed-out state.
     queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "auth" });
@@ -41,7 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Customers get a wide shopping layout; staff screens keep their compact single column.
   const customer = role === "customer";
-  const width = customer ? "max-w-5xl" : "max-w-lg";
+  const width = customer || wide ? "max-w-5xl" : "max-w-lg";
 
   return (
     <div className="flex min-h-svh w-full flex-col">

@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, Check, CircleCheck, CreditCard, Droplets, MapPin, Pencil, ReceiptText, Recycle, UserRound, Wallet, type LucideIcon } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { JarImage } from "@/components/jar-image";
 import { QuantityStepper } from "@/components/product-card";
 import { toast } from "sonner";
@@ -11,9 +11,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LocationPicker, type PickedLocation } from "@/components/location-picker";
 import { supabase } from "@/integrations/supabase/client";
-import { requireArea } from "@/lib/role-guard";
+import { useAuth } from "@/hooks/use-auth";
+import { AppShell } from "@/components/app-shell";
+import { CheckoutSignIn } from "@/components/checkout-sign-in";
+import { CHECKOUT_DRAFT_KEY, parseCheckoutDraft } from "@/lib/checkout-draft";
+import { publicBusinessSettingsQuery } from "@/lib/public-content-queries";
+import { Link } from "@tanstack/react-router";
 import { myProfileQuery } from "@/lib/profile-queries";
-import { myAddressesQuery, savedPlace } from "@/lib/address-queries";
+import { myAddressesQuery, savedPlace, initialCheckoutAddress } from "@/lib/address-queries";
 import { formatFullAddress, isCompleteAddress } from "@/lib/address-schema";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { orderInputSchema } from "@/lib/order-schema";
@@ -23,13 +28,13 @@ import type { PaymentMethod } from "@/lib/payments";
 import { JAR_PRICE_PAISE, MAX_JARS, formatRupees, newJarChargePaise, waterChargePaise } from "@/lib/pricing";
 import { jarReminder, refillCount } from "@/lib/order-jars";
 import { myOrdersQuery } from "@/lib/order-queries";
-import { deliveryAvailabilityAtQuery, deliverySettingsQuery, zoneMapQuery } from "@/lib/delivery-queries";
+import { deliveryAvailabilityAtQuery, checkoutSettingsQuery, zoneMapQuery } from "@/lib/delivery-queries";
 import { isDeliverable } from "@/lib/zones";
 import { dayHasRoom, firstDayWithRoom, formatLongDeliveryDate, fullyBookedMessage, localDeliveryDate } from "@/lib/delivery-planner";
 import type { OrderInput } from "@/lib/order-schema";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
-export const Route = createFileRoute("/_authenticated/order")({
+export const Route = createFileRoute("/order")({
   head: () => ({
     meta: [
       { title: "Book a water jar — Kolahai Blu" },
@@ -49,14 +54,14 @@ export const Route = createFileRoute("/_authenticated/order")({
       ...(Number.isInteger(qty) && qty >= 1 && qty <= MAX_JARS ? { qty } : {}),
     };
   },
-  beforeLoad: ({ context }) => requireArea(context.queryClient, context.userId, "customer"),
   loader: async ({ context }) => {
-    const [addresses] = await Promise.all([context.queryClient.ensureQueryData(myAddressesQuery(context.userId)), context.queryClient.ensureQueryData(myProfileQuery(context.userId)), context.queryClient.ensureQueryData(deliverySettingsQuery), context.queryClient.ensureQueryData(zoneMapQuery), context.queryClient.ensureQueryData(myOrdersQuery(context.userId))]);
-    // Delivery days depend on the zone of the saved delivery pin.
-    const saved = addresses.find((a) => a.is_default);
-    await context.queryClient.ensureQueryData(deliveryAvailabilityAtQuery(saved && isCompleteAddress(saved) ? { lat: saved.lat, lng: saved.lng } : null));
+    await Promise.all([
+      context.queryClient.ensureQueryData(checkoutSettingsQuery),
+      context.queryClient.ensureQueryData(zoneMapQuery),
+      context.queryClient.ensureQueryData(publicBusinessSettingsQuery),
+    ]);
   },
-  component: OrderPage,
+  component: CheckoutPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
 });
@@ -124,12 +129,20 @@ function ReviewJars({ quantity, newJars, newJarPrice }: { quantity: number; newJ
 
 const UNSERVED_ADDRESS = "We don't deliver to this address right now. Please choose another delivery location.";
 
+function CheckoutPage() {
+  return <AppShell wide><OrderPage /></AppShell>;
+}
+
 function OrderPage() {
-  const { userId } = Route.useRouteContext();
-  const { data: addresses } = useSuspenseQuery(myAddressesQuery(userId));
-  const { data: deliverySettings } = useSuspenseQuery(deliverySettingsQuery);
-  const { data: profile } = useSuspenseQuery(myProfileQuery(userId));
+  const { user, role } = useAuth();
+  const userId = user?.id ?? "";
+  const { data: addresses = [] } = useQuery({ ...myAddressesQuery(userId), enabled: !!user && role === "customer" });
+  const { data: deliverySettings } = useSuspenseQuery(checkoutSettingsQuery);
+  const { data: profile } = useQuery({ ...myProfileQuery(userId), enabled: !!user && role === "customer" });
   const { data: zoneMap } = useSuspenseQuery(zoneMapQuery);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [pendingOrder, setPendingOrder] = useState<OrderInput | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const [review, setReview] = useState<{ mode: "confirm" | "full"; date: string; fullDate: string; input: OrderInput } | null>(null);
   const navigate = useNavigate();
@@ -137,7 +150,7 @@ function OrderPage() {
   const submitOrder = useServerFn(placeOrder);
   const payOnline = useOnlinePayment();
   const [payment, setPayment] = useState<PaymentMethod>("cod");
-  const { data: pastOrders } = useSuspenseQuery(myOrdersQuery(userId));
+  const { data: pastOrders = [] } = useQuery({ ...myOrdersQuery(userId), enabled: !!user && role === "customer" });
   // The admin sets the new jar price; without one, only refills can be ordered.
   const newJarPrice = deliverySettings.new_jar_price_paise ?? 0;
   const canBuyJar = newJarPrice > 0;
@@ -151,10 +164,10 @@ function OrderPage() {
   const [extraRefills, setExtraRefills] = useState(0);
   const newJars = kind === "new" ? newQty : 0;
   const quantity = kind === "new" ? newQty + extraRefills : refillQty;
-  const [name, setName] = useState(profile.customer_type === "business" ? profile.business_name : profile.customer_name);
-  const [phone, setPhone] = useState(profile.phone);
+  const [name, setName] = useState(profile?.customer_type === "business" ? profile.business_name : profile?.customer_name ?? "");
+  const [phone, setPhone] = useState(profile?.phone ?? "");
   // The default address is stored on the account, so it follows the customer to any device.
-  const saved = addresses.find((a) => a.is_default) ?? null;
+  const saved = initialCheckoutAddress(addresses);
   const savedReady = saved !== null && isCompleteAddress(saved);
   const [editing, setEditing] = useState(!savedReady);
   const [addressId, setAddressId] = useState<string | null>(saved?.id ?? null);
@@ -184,10 +197,11 @@ function OrderPage() {
     setPlace(next);
     setEditing(false);
     setErrors({});
+    if (!user || role !== "customer") return;
     const { data: id, error } = await supabase.rpc("save_default_address", {
       // The database accepts no id (a first address) although the generated type marks it required.
       _id: addressId ?? (null as unknown as string),
-      _label: profile.customer_type === "business" ? "Business" : "Home",
+      _label: profile?.customer_type === "business" ? "Business" : "Home",
       _address: next.address,
       _locality: next.locality,
       _pin_code: next.pinCode,
@@ -229,7 +243,7 @@ function OrderPage() {
           setEditing(true);
         }
         // The admin may have changed the jar price since this page loaded.
-        if (result.reason === "price") await queryClient.invalidateQueries({ queryKey: ["delivery-settings"] });
+        if (result.reason === "price") await Promise.all([queryClient.invalidateQueries({ queryKey: ["delivery-settings"] }), queryClient.invalidateQueries({ queryKey: ["checkout-settings"] })]);
         toast.error(result.error);
         return;
       }
@@ -244,6 +258,7 @@ function OrderPage() {
       } else {
         toast.success(booked);
       }
+      try { sessionStorage.removeItem(CHECKOUT_DRAFT_KEY); } catch { /* Storage is optional. */ }
       await navigate({ to: "/orders" });
     },
     onError: () => toast.error("We couldn't place your order. Please try again."),
@@ -251,6 +266,11 @@ function OrderPage() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (editing && place) {
+      setErrors({ location: "Confirm the new pin or cancel the address change before placing your order." });
+      document.getElementById("delivery-address")?.scrollIntoView({ block: "center" });
+      return;
+    }
     if (!place) {
       setEditing(true);
       setErrors({ location: "Choose your delivery location on the map and confirm it." });
@@ -313,9 +333,45 @@ function OrderPage() {
 
   function confirmReview() {
     if (!review) return;
-    mutation.mutate({ data: { ...review.input, deliveryDate: review.date } });
+    const input = { ...review.input, deliveryDate: review.date };
+    if (!user || role !== "customer" || !profile?.customer_type) {
+      setPendingOrder(input);
+      setAuthOpen(true);
+    } else {
+      mutation.mutate({ data: input });
+    }
     setReview(null);
   }
+
+  // Restore only a short-lived draft in this tab. Account data remains in Cloud.
+  useEffect(() => {
+    try {
+      const draft = parseCheckoutDraft(sessionStorage.getItem(CHECKOUT_DRAFT_KEY), Date.now());
+      if (draft) {
+        setChoice(draft.choice); setRefillQty(draft.refillQty); setNewQty(draft.newQty); setExtraRefills(draft.extraRefills);
+        setName(draft.name); setPhone(draft.phone); setLandmark(draft.landmark); setPayment(draft.payment); setChosenDate(draft.chosenDate);
+        setPlace(draft.place); setEditing(!draft.place);
+      }
+    } catch { /* Storage can be unavailable; the in-page draft still survives a popup. */ }
+    setDraftReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftReady || !profile) return;
+    setName((current) => current || (profile.customer_type === "business" ? profile.business_name : profile.customer_name));
+    setPhone((current) => current || profile.phone);
+    if (saved && isCompleteAddress(saved) && !place) {
+      setPlace(savedPlace(saved)); setAddressId(saved.id); setLandmark(saved.landmark); setEditing(false);
+    }
+    if (returning) setChoice((current) => current ?? "refill");
+  }, [draftReady, profile, saved, returning, place]);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    try {
+      sessionStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), choice, refillQty, newQty, extraRefills, name, phone, landmark, payment, chosenDate, place }));
+    } catch { /* No persistent browser storage is required to order. */ }
+  }, [draftReady, choice, refillQty, newQty, extraRefills, name, phone, landmark, payment, chosenDate, place]);
 
   const selectedDay = days.find((d) => d.date === chosenDate && dayHasRoom(d, quantity)) ?? (days[0] && dayHasRoom(days[0], quantity) ? days[0] : null);
   const nextDay = firstDayWithRoom(days, quantity);
@@ -418,7 +474,7 @@ function OrderPage() {
         </div>
         <p data-testid="delivery-summary" className="mt-3 flex items-start gap-2 text-sm font-bold text-primary">
           <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>{!served ? "Delivery isn't available for your saved address right now." : selectedDay ? `Delivery on ${formatLongDeliveryDate(selectedDay.date)}` : nextDay && days[0] ? fullyBookedMessage(localDeliveryDate(), days[0].date, nextDay.date).replace(" Would you like to proceed?", "") : "All delivery days this week are fully booked."}</span>
+          <span>{!place ? "Confirm your delivery location to see available dates." : !served ? "Delivery isn't available for your saved address right now." : !zoneDays ? "Checking available delivery dates…" : selectedDay ? `Delivery on ${formatLongDeliveryDate(selectedDay.date)}` : nextDay && days[0] ? fullyBookedMessage(localDeliveryDate(), days[0].date, nextDay.date).replace(" Would you like to proceed?", "") : "All delivery days this week are fully booked."}</span>
         </p>
         <p className="mt-1 text-xs text-muted-foreground">Daily cutoff {deliverySettings.cutoff_time.slice(0, 5)} · Srinagar time. You confirm the date before the order is placed.</p>
       </fieldset>
@@ -530,11 +586,20 @@ function OrderPage() {
         {kind ? <p data-testid="empties-due" className="mt-2 flex items-start gap-2 rounded-xl bg-sun-soft px-3 py-2 text-sm font-semibold"><Recycle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span>{quantity - newJars > 0 ? `Empty jars to hand to the driver: ${quantity - newJars}` : "No empty jar to return on this delivery."}</span></p> : null}
       </div>
 
-      <Button type="submit" variant="sun" size="lg" className="h-14 rounded-full text-base shadow-float" disabled={mutation.isPending}>
+      <Button type="submit" variant="sun" size="lg" className="h-14 rounded-full text-base shadow-float" disabled={mutation.isPending || !draftReady}>
         {mutation.isPending ? (payment === "online" ? "Booking and opening payment…" : "Placing order…") : "Place order"}
       </Button>
       </div>
 
+      <CheckoutSignIn open={authOpen} onClose={() => { setAuthOpen(false); setPendingOrder(null); }} name={name} phone={phone} address={place?.address ?? ""} landmark={landmark} onReady={(details) => {
+        if (!pendingOrder) return;
+        setName(details.name); setPhone(details.phone);
+        mutation.mutate({ data: { ...pendingOrder, customerName: details.name, phone: details.phone } });
+        setPendingOrder(null); setAuthOpen(false);
+      }} />
+      <nav aria-label="Staff access" className="flex justify-center gap-4 text-sm text-muted-foreground lg:col-span-2">
+        <Link to="/driver-login">Driver login</Link><Link to="/admin-login">Admin login</Link>
+      </nav>
       <AlertDialog open={review !== null} onOpenChange={(open) => { if (!open) setReview(null); }}>
         <AlertDialogContent className="max-h-[92svh] overflow-y-auto rounded-3xl">
           {review ? (

@@ -7,12 +7,12 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { ROLE_HOME } from "@/lib/roles";
 
-/** Where the main order action leads: sign-in for visitors, booking for customers, own area for staff. */
+/** Where the main order action leads: booking for visitors and customers, own area for staff. */
 export function useOrderTarget() {
   const { role } = useAuth();
   if (role === "customer") return { to: "/order", label: "Order Now" } as const;
   if (role) return { to: ROLE_HOME[role], label: "Open my dashboard" } as const;
-  return { to: "/auth", label: "Order Now" } as const;
+  return { to: "/order", label: "Order Now" } as const;
 }
 
 export function SiteHeader({ phone }: { phone: string }) {
@@ -22,6 +22,7 @@ export function SiteHeader({ phone }: { phone: string }) {
 
   async function handleSignOut() {
     await queryClient.cancelQueries();
+    try { sessionStorage.removeItem("kolahai.checkout-draft"); } catch { /* Storage is optional. */ }
     await supabase.auth.signOut();
     // Drop the signed-in account's data, then re-read auth so a page that stays mounted shows the signed-out state.
     queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "auth" });
@@ -63,11 +64,7 @@ export function SiteHeader({ phone }: { phone: string }) {
                 </Link>
               </Button>
             </>
-          ) : (
-            <Button asChild className="h-9 rounded-full px-5">
-              <Link to="/auth">Login</Link>
-            </Button>
-          )}
+          ) : null}
         </div>
       </div>
     </header>
@@ -117,8 +114,8 @@ export function SiteFooter({ phone, fssai }: { phone: string; fssai: string }) {
               Support
             </a>
           ) : null}
-          <Link to="/auth" className={footerLink}>Customer login</Link>
-          <Link to="/staff" className={footerLink}>Staff access</Link>
+          <Link to="/driver-login" className={footerLink}>Driver login</Link>
+          <Link to="/admin-login" className={footerLink}>Admin login</Link>
         </nav>
       </div>
     </footer>

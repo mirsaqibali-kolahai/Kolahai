@@ -43,3 +43,10 @@ export const deliveryZonesQuery = queryOptions({ queryKey: ["delivery-zones"], q
   if (error) throw error;
   return data.map((zone) => ({ ...zone, boundary: parseBoundary(zone.boundary) }));
 } });
+
+/** Only the fields needed for public checkout; never fetch factory coordinates for a guest. */
+export const checkoutSettingsQuery = queryOptions({ queryKey: ["checkout-settings"], queryFn: async () => {
+  const { data, error } = await supabase.from("delivery_settings").select("cutoff_time,new_jar_price_paise").eq("id", true).single();
+  if (error) throw error;
+  return data;
+} });
