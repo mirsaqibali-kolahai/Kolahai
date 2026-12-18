@@ -1,6 +1,7 @@
 # Roadmap
 
 ## Done
+- GPS nightly sequencing with 128-order / 128-filled-jar zone caps (smaller vehicles respected). Real database rollback tests passed: 128 bookings accepted, 129th refused for that date, automatic next-day rollover, calendar full, 128 GPS stops saved, 129-stop route rejected, 64 two-jar orders fill the day, cancellation releases space. 69 automated tests passed, including the actual generator with 129 paginated stops and 350-stop planning. Simulated driver screen checked at desktop and phone sizes; GPS estimates and exact-coordinate navigation displayed correctly. No fixture records remain.
 - Add "Our Manufacturing Facility" trust section at the bottom of the homepage, before the footer (factory name Aquamarine, SIDCO Phase 3 Khunmoh address, 15-years statement, no photograph).
 - Persistent customer login: login form waits for the saved sign-in, dropped connections no longer look like a sign-out.
 - Signed-in customers reopening the app land straight on their dashboard instead of the homepage.
@@ -16,6 +17,7 @@
 - Online payment choice: checkout offers Pay on delivery (default) or Pay online now through Razorpay (test mode); unfinished payments keep the order booked with a Pay online now button on My orders; drivers see "paid online, collect ₹0"; admin cycle totals show Payment received online, To collect on delivery and Refunds waiting; cancelled paid orders are refunded automatically, with a Send refund button for the admin if that fails; Excel shows the payment status. Checked on a phone-sized screen: choice at checkout, Razorpay sheet opening with ₹99, fallback when payment is not completed, paid display for customer and admin, refund flag after cancellation; 63 automated tests pass. Test order KB-000054 and its address removed.
 
 ## Open
+- GPS sequencing is saved in preview and has not been published; zone capacity rules already apply to the shared live database. The next real midnight run with GPS has not been observed.
 - Online payments: a real test payment and a real refund have not been made (Razorpay blocks automated browsers); the owner should make one test payment and cancel it. The customer-side cancel-and-refund button press was not exercised in the browser.
 - Online payments: the owner must add the Razorpay webhook (https://kolahai.com/api/public/razorpay-webhook; events payment.captured, payment.authorized, order.paid; secret left empty) after publishing, and switch the Razorpay connection to live keys before taking real money.
 - Delivery zones: drawing corners by tapping the map could not be exercised in the test environment (the map does not display there); corners were entered by latitude/longitude. Check tap-to-draw on the real site.

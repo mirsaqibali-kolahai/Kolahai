@@ -1,8 +1,8 @@
-import type { Point } from "./route";
+import { distanceKm, planRoute, type Point } from "./route";
 
 export const DELIVERY_TIME_ZONE = "Asia/Kolkata";
-/** Most stops in one road calculation: the whole day without zones, one zone with them. */
-export const MAX_BATCH_ORDERS = 100;
+/** Maximum stops and filled jars assigned to one driver in a cycle. */
+export const MAX_BATCH_ORDERS = 128;
 /** Most waiting orders read for one day when each zone is calculated on its own. */
 export const MAX_ZONED_DAY_ORDERS = 1000;
 
@@ -83,4 +83,31 @@ export function fullyBookedMessage(today: string, full: string, next: string): s
     return "Tomorrow's delivery slots are fully booked. Delivery is available the day after tomorrow. Would you like to proceed?";
   }
   return `Delivery slots for ${formatDeliveryDate(full)} are fully booked. Delivery is available on ${formatDeliveryDate(next)}. Would you like to proceed?`;
+}
+
+/** GPS proximity ordering, not road distances or driving-time estimates. */
+export function distributeGpsRoutes(factory: Point, stops: readonly DeliveryStop[], vehicles: readonly Vehicle[]) {
+  const remaining = new Map(stops.map((stop) => [stop.id, stop]));
+  const routes: PlannedRoute[] = [];
+  for (const vehicle of vehicles) {
+    const capacity = Math.min(vehicle.capacity, 128);
+    const selected: DeliveryStop[] = [];
+    let load = 0;
+    for (const stop of planRoute(factory, [...remaining.values()])) {
+      if (selected.length >= MAX_BATCH_ORDERS) break;
+      if (load + stop.quantity > capacity) continue;
+      selected.push(stop);
+      load += stop.quantity;
+      remaining.delete(stop.id);
+    }
+    const ordered = planRoute(factory, selected);
+    let previous = factory;
+    let distanceMeters = 0;
+    for (const stop of ordered) {
+      distanceMeters += distanceKm(previous, stop) * 1000;
+      previous = stop;
+    }
+    if (ordered.length) routes.push({ driverId: vehicle.id, capacity, stops: ordered, distanceMeters, durationSeconds: 0 });
+  }
+  return { routes, unassigned: [...remaining.values()] };
 }

@@ -601,6 +601,10 @@ export type Database = {
         Returns: number
       }
       delivery_zone_map: { Args: Record<PropertyKey, never>; Returns: Json }
+      delivery_zone_remaining: {
+        Args: { _capacity: number; _date: string; _zone: string }
+        Returns: number
+      }
       distance_km: {
         Args: { _lat1: number; _lat2: number; _lng1: number; _lng2: number }
         Returns: number
