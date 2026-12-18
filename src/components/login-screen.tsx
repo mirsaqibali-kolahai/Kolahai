@@ -117,7 +117,7 @@ export function LoginScreen({ area }: { area: Role }) {
               <GoogleLogo />
               Continue with Google
             </Button>
-            <Button
+            {area === "admin" && <Button
               type="button"
               variant="outline"
               disabled={busy || role !== null}
@@ -126,7 +126,7 @@ export function LoginScreen({ area }: { area: Role }) {
             >
               <LovableMark className="size-[18px]!" />
               Continue with Lovable
-            </Button>
+            </Button>}
           </div>
         </div>
         <p className="mt-4 rounded-2xl bg-secondary px-4 py-3 text-sm font-medium text-secondary-foreground">
