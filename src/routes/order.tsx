@@ -16,7 +16,6 @@ import { AppShell } from "@/components/app-shell";
 import { CheckoutSignIn } from "@/components/checkout-sign-in";
 import { CHECKOUT_DRAFT_KEY, parseCheckoutDraft } from "@/lib/checkout-draft";
 import { publicBusinessSettingsQuery } from "@/lib/public-content-queries";
-import { Link } from "@tanstack/react-router";
 import { myProfileQuery } from "@/lib/profile-queries";
 import { myAddressesQuery, savedPlace, initialCheckoutAddress } from "@/lib/address-queries";
 import { formatFullAddress, isCompleteAddress } from "@/lib/address-schema";
@@ -397,6 +396,53 @@ function OrderPage() {
         <JarImage eager className="mt-3 mr-4 h-28 w-auto sm:mr-8 sm:h-32" />
       </div>
 
+      <div id="delivery-address">
+      {!editing && place ? (
+        <Section icon={MapPin} tone="bg-primary text-primary-foreground" title="Delivering to">
+        <section aria-label="Delivery address">
+          <p className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5 rounded-2xl bg-secondary/60 p-3.5">
+            <MapPin className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+            <span data-testid="saved-address" className="min-w-0 font-display text-base leading-snug font-bold">{formatFullAddress({ address: place.address, locality: place.locality, pin_code: place.pinCode })}</span>
+          </p>
+          {!served ? <p data-testid="unserved-address" role="alert" className="mt-2 rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">{UNSERVED_ADDRESS}</p> : null}
+          <p className="mt-2 text-xs text-muted-foreground">From the exact pin you confirmed on Google Maps. The driver is guided to that pin.</p>
+          <div className="mt-3">
+            <Label htmlFor="landmark">House / flat number or landmark (optional)</Label>
+            <Input id="landmark" className="mt-1.5 h-11" maxLength={120} placeholder="e.g. House 12, blue gate" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
+          </div>
+          <Button type="button" variant="secondary" className="mt-3 h-11 w-full rounded-full" onClick={() => setEditing(true)}><Pencil />Change Delivery Address</Button>
+        </section>
+        </Section>
+      ) : (
+        <Section icon={MapPin} tone="bg-primary text-primary-foreground" title="Delivery address">
+        <fieldset className="flex flex-col gap-4">
+          <legend className="sr-only">Delivery address</legend>
+          <p className="rounded-2xl bg-secondary/60 px-3.5 py-2.5 text-sm text-secondary-foreground">
+            {place ? "Move the pin and confirm it. Your address changes only after you confirm." : "Place the pin on your exact delivery spot once — we save it to your account for every future order."}
+          </p>
+          {addresses.length > 1 ? (
+            <div>
+              <Label htmlFor="saved-address">Use another saved address</Label>
+              <select id="saved-address" value="" className="mt-1.5 h-11 w-full rounded-xl border border-input bg-card px-3 text-sm" onChange={(e) => {
+                const selected = addresses.find((a) => a.id === e.target.value);
+                if (selected) applyAddress(selected);
+              }}>
+                <option value="" disabled>Choose a saved address</option>
+                {addresses.map((a) => <option key={a.id} value={a.id}>{a.label} · {a.address}</option>)}
+              </select>
+            </div>
+          ) : null}
+          <LocationPicker
+            initial={place ? { lat: place.lat, lng: place.lng } : null}
+            onConfirm={(next) => void confirmPin(next)}
+            {...(place ? { onCancel: () => setEditing(false), cancelLabel: "Keep my saved address" } : {})}
+          />
+          {err("location")}
+        </fieldset>
+        </Section>
+      )}
+      </div>
+
       {canBuyJar ? (
         <Section icon={Droplets} tone="bg-primary text-primary-foreground" title="What do you need?">
         <fieldset id="order-kind">
@@ -503,53 +549,6 @@ function OrderPage() {
       </div>
       </div>
       </Section>
-
-      <div id="delivery-address">
-      {!editing && place ? (
-        <Section icon={MapPin} tone="bg-primary text-primary-foreground" title="Delivering to">
-        <section aria-label="Delivery address">
-          <p className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5 rounded-2xl bg-secondary/60 p-3.5">
-            <MapPin className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
-            <span data-testid="saved-address" className="min-w-0 font-display text-base leading-snug font-bold">{formatFullAddress({ address: place.address, locality: place.locality, pin_code: place.pinCode })}</span>
-          </p>
-          {!served ? <p data-testid="unserved-address" role="alert" className="mt-2 rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">{UNSERVED_ADDRESS}</p> : null}
-          <p className="mt-2 text-xs text-muted-foreground">From the exact pin you confirmed on Google Maps. The driver is guided to that pin.</p>
-          <div className="mt-3">
-            <Label htmlFor="landmark">House / flat number or landmark (optional)</Label>
-            <Input id="landmark" className="mt-1.5 h-11" maxLength={120} placeholder="e.g. House 12, blue gate" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
-          </div>
-          <Button type="button" variant="secondary" className="mt-3 h-11 w-full rounded-full" onClick={() => setEditing(true)}><Pencil />Change Delivery Address</Button>
-        </section>
-        </Section>
-      ) : (
-        <Section icon={MapPin} tone="bg-primary text-primary-foreground" title="Delivery address">
-        <fieldset className="flex flex-col gap-4">
-          <legend className="sr-only">Delivery address</legend>
-          <p className="rounded-2xl bg-secondary/60 px-3.5 py-2.5 text-sm text-secondary-foreground">
-            {place ? "Move the pin and confirm it. Your address changes only after you confirm." : "Place the pin on your exact delivery spot once — we save it to your account for every future order."}
-          </p>
-          {addresses.length > 1 ? (
-            <div>
-              <Label htmlFor="saved-address">Use another saved address</Label>
-              <select id="saved-address" value="" className="mt-1.5 h-11 w-full rounded-xl border border-input bg-card px-3 text-sm" onChange={(e) => {
-                const selected = addresses.find((a) => a.id === e.target.value);
-                if (selected) applyAddress(selected);
-              }}>
-                <option value="" disabled>Choose a saved address</option>
-                {addresses.map((a) => <option key={a.id} value={a.id}>{a.label} · {a.address}</option>)}
-              </select>
-            </div>
-          ) : null}
-          <LocationPicker
-            initial={place ? { lat: place.lat, lng: place.lng } : null}
-            onConfirm={(next) => void confirmPin(next)}
-            {...(place ? { onCancel: () => setEditing(false), cancelLabel: "Keep my saved address" } : {})}
-          />
-          {err("location")}
-        </fieldset>
-        </Section>
-      )}
-      </div>
       </div>
 
       <div className="flex flex-col gap-4 lg:sticky lg:top-20">
@@ -597,9 +596,6 @@ function OrderPage() {
         mutation.mutate({ data: { ...pendingOrder, customerName: details.name, phone: details.phone } });
         setPendingOrder(null); setAuthOpen(false);
       }} />
-      <nav aria-label="Staff access" className="flex justify-center gap-4 text-sm text-muted-foreground lg:col-span-2">
-        <Link to="/driver-login">Driver login</Link><Link to="/admin-login">Admin login</Link>
-      </nav>
       <AlertDialog open={review !== null} onOpenChange={(open) => { if (!open) setReview(null); }}>
         <AlertDialogContent className="max-h-[92svh] overflow-y-auto rounded-3xl">
           {review ? (
