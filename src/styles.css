@@ -148,6 +148,12 @@
   --gradient-sun: linear-gradient(135deg, oklch(0.93 0.13 95), var(--sun));
   --shadow-float: 0 22px 44px -20px color-mix(in oklab, var(--primary) 55%, transparent);
   --shadow-card: 0 10px 30px -18px color-mix(in oklab, var(--primary) 45%, transparent);
+  --social-foreground: oklch(1 0 0);
+  --social-facebook: oklch(0.52 0.2 260);
+  --social-instagram-start: oklch(0.48 0.22 300);
+  --social-instagram-mid: oklch(0.55 0.23 355);
+  --social-instagram-end: oklch(0.68 0.19 45);
+  --gradient-instagram: linear-gradient(135deg, var(--social-instagram-start), var(--social-instagram-mid) 55%, var(--social-instagram-end));
   /* The facility panel keeps the same navy surface in light and dark mode, so its values are
      fixed here instead of pointing at --primary, which flips to a light colour in .dark. */
   --facility-deep: oklch(0.281 0.069 252.3);
@@ -247,3 +253,15 @@
   border-color: var(--provider-border);
 }
 .google-signin:hover { background: var(--provider-hover); }
+
+.social-facebook {
+  background: var(--social-facebook);
+  color: var(--social-foreground);
+  box-shadow: 0 5px 14px color-mix(in oklab, var(--social-facebook) 30%, transparent);
+}
+
+.social-instagram {
+  background: var(--gradient-instagram);
+  color: var(--social-foreground);
+  box-shadow: 0 5px 14px color-mix(in oklab, var(--social-instagram-mid) 30%, transparent);
+}

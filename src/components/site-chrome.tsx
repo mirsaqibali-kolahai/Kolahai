@@ -76,6 +76,8 @@ export function SiteHeader({ phone }: { phone: string }) {
 
 const footerLink =
   "inline-flex h-9 items-center gap-1.5 rounded-full bg-secondary px-3.5 font-semibold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground";
+const socialLink =
+  "inline-flex size-12 shrink-0 items-center justify-center rounded-2xl transition-transform motion-safe:hover:-translate-y-1 motion-safe:hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring";
 
 export function SiteFooter({ phone, fssai }: { phone: string; fssai: string }) {
   return (
@@ -94,20 +96,20 @@ export function SiteFooter({ phone, fssai }: { phone: string; fssai: string }) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Connect with Kolahai Blu on Facebook (opens in a new tab)"
-            className={footerLink}
+            title="Facebook"
+            className={`${socialLink} social-facebook`}
           >
-            <Facebook className="size-4" aria-hidden="true" />
-            Facebook
+            <Facebook className="size-6" aria-hidden="true" />
           </a>
           <a
             href="https://www.instagram.com/kolahaiblu?knvt=MWplb3lsMTNyMjF5cw=="
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Connect with Kolahai Blu on Instagram (opens in a new tab)"
-            className={footerLink}
+            title="Instagram"
+            className={`${socialLink} social-instagram`}
           >
-            <Instagram className="size-4" aria-hidden="true" />
-            Instagram
+            <Instagram className="size-6" aria-hidden="true" />
           </a>
           {phone ? (
             <a href={`tel:${phone}`} className={footerLink}>
