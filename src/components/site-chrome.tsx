@@ -76,14 +76,13 @@ const footerLink =
 const socialLink =
   "inline-flex size-12 shrink-0 items-center justify-center rounded-2xl transition-transform motion-safe:hover:-translate-y-1 motion-safe:hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring";
 
-export function SiteFooter({ phone, fssai }: { phone: string; fssai: string }) {
+export function SiteFooter({ phone }: { phone: string }) {
   return (
     <footer className="mt-4 border-t border-border/60 bg-card">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex items-center gap-3">
           <JarMark className="size-8 shrink-0" />
           <div>
-            <p className="font-semibold text-foreground">FSSAI License No. {fssai || "to be updated"}</p>
             <p>Srinagar, Kashmir</p>
           </div>
         </div>

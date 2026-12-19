@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Award, BadgeCheck, Factory, FlaskConical, MapPin, Phone, type LucideIcon } from "lucide-react";
+import { Award, Factory, FlaskConical, MapPin, Phone, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 const FACTORY_NAME = "Aquamarine";
@@ -24,7 +24,7 @@ function Fact({ icon: Icon, tone, label, children }: { icon: LucideIcon; tone: s
  * No facility photograph is used: the owner has not supplied a genuine one, and unrelated
  * stock factory imagery would misrepresent the plant.
  */
-export function FacilitySection({ phone, fssai }: { phone: string; fssai: string }) {
+export function FacilitySection({ phone }: { phone: string }) {
   return (
     <section aria-labelledby="facility-heading" className="mt-10 sm:mt-12">
       <div className="bg-facility shadow-float relative overflow-hidden rounded-[2rem]">
@@ -57,7 +57,6 @@ export function FacilitySection({ phone, fssai }: { phone: string; fssai: string
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Fact icon={Factory} tone="bg-sky text-navy" label="Factory name">{FACTORY_NAME}</Fact>
-            <Fact icon={BadgeCheck} tone="bg-sun text-sun-foreground" label="FSSAI License No.">{fssai || "To be updated"}</Fact>
             <div className="sm:col-span-2">
               <Fact icon={MapPin} tone="bg-facility-foreground text-primary" label="Factory address">
                 {FACTORY_ADDRESS.map((line) => <span key={line} className="block">{line}</span>)}

@@ -1,17 +1,15 @@
 import { Suspense, type ReactNode } from "react";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowRight, CalendarCheck, Droplets, FlaskConical, HandCoins, MapPin, PackageCheck, Recycle, ShoppingBag, Truck, Wallet, type LucideIcon } from "lucide-react";
-import heroImage from "@/assets/hero-water-jar-doorstep.webp";
+import { ArrowRight, CalendarCheck, Droplets, FlaskConical, MapPin, PackageCheck, Recycle, ShoppingBag, Truck, Wallet, type LucideIcon } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { FacilitySection } from "@/components/facility-section";
 import { SiteFooter, SiteHeader, useOrderTarget } from "@/components/site-chrome";
 import { JarImage } from "@/components/jar-image";
-import { ProductCard } from "@/components/product-card";
 import { Button } from "@/components/ui/button";
 import { authQueryOptions } from "@/hooks/use-auth";
-import { JAR_PRICE_PAISE, MAX_JARS, formatRupees } from "@/lib/pricing";
+import { JAR_PRICE_PAISE, formatRupees } from "@/lib/pricing";
 import { publicBusinessSettingsQuery } from "@/lib/public-content-queries";
 import { primaryRole } from "@/lib/roles";
 import { supabase } from "@/integrations/supabase/client";
@@ -61,14 +59,14 @@ const STEPS: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: Recycle, title: "Pay and swap", text: "Pay the driver and hand back your empty jar." },
 ];
 
-type BusinessDetails = { phone: string; fssai: string };
+type BusinessDetails = { phone: string };
 
 function LoadedBusiness({ children }: { children: (business: BusinessDetails) => ReactNode }) {
   const { data } = useSuspenseQuery(publicBusinessSettingsQuery);
-  return children({ phone: data.customer_support_phone, fssai: data.fssai_license_number });
+  return children({ phone: data.customer_support_phone });
 }
 
-// The support phone and FSSAI number come from the database. Only the parts that show them wait for it,
+// The support phone comes from the database. Only the parts that show it wait for it,
 // so the ordering screen itself is sent to the visitor straight away.
 function WithBusiness({ fallback, children }: { fallback: ReactNode; children: (business: BusinessDetails) => ReactNode }) {
   return (
@@ -168,59 +166,9 @@ function Index() {
             ))}
           </ul>
 
-          <section aria-label="Highlights" className="mt-8 grid gap-4 md:grid-cols-3">
-            <div className="relative isolate flex min-h-40 flex-col justify-end overflow-hidden rounded-3xl p-5 text-primary-foreground shadow-card">
-              <img
-                src={heroImage}
-                alt="A 20-litre Kolahai Blu water jar at a doorstep in Srinagar"
-                width={960}
-                height={1200}
-                loading="lazy"
-                className="absolute inset-0 -z-20 size-full object-cover object-[62%_72%]"
-              />
-              <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-navy/85 via-navy/35 to-transparent" />
-              <p className="font-display text-xl leading-tight font-extrabold">Delivered to your doorstep</p>
-              <p className="text-sm font-medium opacity-95">Anywhere in Srinagar</p>
-            </div>
-            <div className="bg-sun-fade relative flex min-h-40 flex-col justify-end overflow-hidden rounded-3xl p-5 text-sun-foreground shadow-card">
-              <HandCoins aria-hidden="true" className="absolute -top-3 -right-3 size-28 opacity-20" />
-              <p className="font-display text-xl leading-tight font-extrabold">Pay only when it arrives</p>
-              <p className="text-sm font-semibold">Cash or UPI at your door. No advance.</p>
-            </div>
-            <Link
-              to="/water-quality"
-              className="group relative flex min-h-40 flex-col justify-end overflow-hidden rounded-3xl bg-sky p-5 text-navy shadow-card"
-            >
-              <FlaskConical aria-hidden="true" className="absolute -top-3 -right-3 size-28 opacity-20" />
-              <p className="font-display text-xl leading-tight font-extrabold">Tested in a laboratory</p>
-              <p className="flex items-center gap-1 text-sm font-semibold">
-                See the latest report
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-              </p>
-            </Link>
-          </section>
-
-          <section aria-labelledby="products-heading" className="mt-10">
-            <h2 id="products-heading" className="text-2xl font-extrabold tracking-tight sm:text-3xl">Our water</h2>
-            <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-              <ProductCard
-                name="Kolahai Blu Water Jar"
-                capacity="20 L"
-                price={price}
-                priceNote="per jar · delivery included"
-                tag="Bestseller"
-                note={`Order 1 to ${MAX_JARS} jars at a time.`}
-              >
-                <Button asChild className="h-12 w-full rounded-full text-base">
-                  <Link to={order.to}>
-                    {order.label}
-                    <ArrowRight className="size-5" />
-                  </Link>
-                </Button>
-              </ProductCard>
-
+          <section aria-labelledby="steps-heading" className="mt-8">
               <div className="bg-ice-fade rounded-3xl p-5 shadow-card sm:p-7">
-                <h3 className="font-display text-xl font-bold">How it works</h3>
+                <h2 id="steps-heading" className="font-display text-xl font-bold">How it works</h2>
                 <ol className="mt-4 grid gap-3 lg:grid-cols-3">
                   {STEPS.map((step, i) => (
                     <li key={step.title} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-2xl bg-card p-4 lg:grid-cols-1">
@@ -236,13 +184,12 @@ function Index() {
                   ))}
                 </ol>
               </div>
-            </div>
           </section>
 
-          <WithBusiness fallback={null}>{(b) => <FacilitySection phone={b.phone} fssai={b.fssai} />}</WithBusiness>
+          <WithBusiness fallback={null}>{(b) => <FacilitySection phone={b.phone} />}</WithBusiness>
         </div>
       </main>
-      <WithBusiness fallback={null}>{(b) => <SiteFooter phone={b.phone} fssai={b.fssai} />}</WithBusiness>
+      <WithBusiness fallback={null}>{(b) => <SiteFooter phone={b.phone} />}</WithBusiness>
     </div>
   );
 }
