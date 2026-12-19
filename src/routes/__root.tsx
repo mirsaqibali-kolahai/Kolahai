@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { RECOVERY_EVENT, RECOVERY_FLAG } from "@/lib/auth-schema";
+import { MetaPixel } from "@/components/meta-pixel";
 
 function NotFoundComponent() {
   return (
@@ -147,6 +148,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <MetaPixel />
       <Toaster position="top-center" />
     </QueryClientProvider>
   );
