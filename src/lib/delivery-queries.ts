@@ -32,7 +32,7 @@ export const deliveryAvailabilityAtQuery = (point: Point | null) => queryOptions
   return data.map((d) => ({ date: d.delivery_date, remaining: (d.remaining_jars as number | null) ?? null }));
 } });
 /** Whether delivery zones are in use, and the outlines of the zones taking orders now. */
-export const zoneMapQuery = queryOptions({ queryKey: ["delivery-zone-map"], staleTime: 60_000, queryFn: async () => {
+export const zoneMapQuery = queryOptions({ queryKey: ["delivery-zone-map"], staleTime: 5 * 60_000, queryFn: async () => {
   const { data, error } = await supabase.rpc("delivery_zone_map");
   if (error) throw error;
   return parseZoneMap(data);

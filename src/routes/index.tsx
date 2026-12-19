@@ -1,7 +1,8 @@
+import { Suspense, type ReactNode } from "react";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowRight, CalendarCheck, Droplets, FlaskConical, HandCoins, MapPin, PackageCheck, Recycle, ShoppingBag, Truck, Wallet, type LucideIcon } from "lucide-react";
-import heroImage from "@/assets/hero-water-jar-doorstep.jpg";
+import heroImage from "@/assets/hero-water-jar-doorstep.webp";
 import { AppShell } from "@/components/app-shell";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { FacilitySection } from "@/components/facility-section";
@@ -60,16 +61,30 @@ const STEPS: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: Recycle, title: "Pay and swap", text: "Pay the driver and hand back your empty jar." },
 ];
 
+type BusinessDetails = { phone: string; fssai: string };
+
+function LoadedBusiness({ children }: { children: (business: BusinessDetails) => ReactNode }) {
+  const { data } = useSuspenseQuery(publicBusinessSettingsQuery);
+  return children({ phone: data.customer_support_phone, fssai: data.fssai_license_number });
+}
+
+// The support phone and FSSAI number come from the database. Only the parts that show them wait for it,
+// so the ordering screen itself is sent to the visitor straight away.
+function WithBusiness({ fallback, children }: { fallback: ReactNode; children: (business: BusinessDetails) => ReactNode }) {
+  return (
+    <Suspense fallback={fallback}>
+      <LoadedBusiness>{children}</LoadedBusiness>
+    </Suspense>
+  );
+}
+
 function Index() {
-  const { data: business } = useSuspenseQuery(publicBusinessSettingsQuery);
-  const phone = business.customer_support_phone;
-  const fssai = business.fssai_license_number;
   const order = useOrderTarget();
   const price = formatRupees(JAR_PRICE_PAISE);
 
   return (
     <div className="flex min-h-svh flex-col">
-      <SiteHeader phone={phone} />
+      <WithBusiness fallback={<SiteHeader phone="" />}>{(b) => <SiteHeader phone={b.phone} />}</WithBusiness>
       <main className="flex-1">
         <div className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 sm:py-6">
           <nav
@@ -158,8 +173,8 @@ function Index() {
               <img
                 src={heroImage}
                 alt="A 20-litre Kolahai Blu water jar at a doorstep in Srinagar"
-                width={1152}
-                height={1440}
+                width={960}
+                height={1200}
                 loading="lazy"
                 className="absolute inset-0 -z-20 size-full object-cover object-[62%_72%]"
               />
@@ -224,10 +239,10 @@ function Index() {
             </div>
           </section>
 
-          <FacilitySection phone={phone} fssai={fssai} />
+          <WithBusiness fallback={null}>{(b) => <FacilitySection phone={b.phone} fssai={b.fssai} />}</WithBusiness>
         </div>
       </main>
-      <SiteFooter phone={phone} fssai={fssai} />
+      <WithBusiness fallback={null}>{(b) => <SiteFooter phone={b.phone} fssai={b.fssai} />}</WithBusiness>
     </div>
   );
 }
