@@ -117,6 +117,9 @@ export function SiteFooter({ phone }: { phone: string }) {
           <Link to="/admin-login" className={footerLink}>Admin login</Link>
         </nav>
       </div>
+      <p className="mx-auto w-full max-w-6xl px-4 pb-5 text-center text-xs text-muted-foreground sm:px-6">
+        Kolahai Registered trademark of Aquamarine
+      </p>
     </footer>
   );
 }
