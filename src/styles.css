@@ -40,6 +40,7 @@
   --color-sun: var(--sun);
   --color-sun-foreground: var(--sun-foreground);
   --color-sun-soft: var(--sun-soft);
+  --color-sun-deep: var(--sun-deep);
   --color-navy: var(--navy);
   --color-success-soft: var(--success-soft);
   --color-danger-soft: var(--danger-soft);
@@ -140,6 +141,7 @@
   --sun: oklch(0.886 0.157 91.7);
   --sun-foreground: oklch(0.281 0.069 252.3);
   --sun-soft: oklch(0.97 0.06 95);
+  --sun-deep: oklch(0.72 0.17 76);
   --success: oklch(0.56 0.14 155);
   --success-soft: oklch(0.95 0.05 155);
   --danger-soft: oklch(0.96 0.03 25);
@@ -148,6 +150,8 @@
   --gradient-sun: linear-gradient(135deg, oklch(0.93 0.13 95), var(--sun));
   --shadow-float: 0 22px 44px -20px color-mix(in oklab, var(--primary) 55%, transparent);
   --shadow-card: 0 10px 30px -18px color-mix(in oklab, var(--primary) 45%, transparent);
+  --shadow-sun: 0 16px 26px -10px color-mix(in oklab, var(--sun) 85%, transparent), inset 0 1px 0 oklch(1 0 0 / 0.6);
+  --shadow-sun-press: 0 4px 10px -6px color-mix(in oklab, var(--sun) 85%, transparent), inset 0 1px 0 oklch(1 0 0 / 0.6);
   --social-foreground: oklch(1 0 0);
   --social-facebook: oklch(0.52 0.2 260);
   --social-instagram-start: oklch(0.48 0.22 300);
@@ -241,6 +245,14 @@
 
 @utility bg-sun-fade {
   background-image: var(--gradient-sun);
+}
+
+@utility shadow-sun {
+  box-shadow: var(--shadow-sun);
+}
+
+@utility shadow-sun-press {
+  box-shadow: var(--shadow-sun-press);
 }
 
 @utility bg-facility {

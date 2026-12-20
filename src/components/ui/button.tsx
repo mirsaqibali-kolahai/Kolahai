@@ -17,6 +17,8 @@ const buttonVariants = cva(
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         sun: "bg-sun text-sun-foreground font-bold shadow-sm hover:brightness-95",
+        sun3d:
+          "bg-sun-fade text-sun-foreground font-extrabold border-b-4 border-sun-deep shadow-sun ring-1 ring-sun-foreground/15 transition-[translate,box-shadow,filter] hover:-translate-y-0.5 hover:brightness-105 active:translate-y-1 active:shadow-sun-press",
       },
       size: {
         default: "h-9 px-4 py-2",

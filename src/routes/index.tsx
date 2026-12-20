@@ -129,7 +129,7 @@ function Index() {
               </p>
 
               <div className="mt-6 flex flex-wrap items-center gap-4">
-                <Button asChild variant="sun" className="h-14 rounded-full px-8 text-base shadow-float">
+                <Button asChild variant="sun3d" className="h-14 rounded-full px-9 text-lg">
                   <Link to={order.to}>
                     {order.label}
                     <ArrowRight className="size-5" />
