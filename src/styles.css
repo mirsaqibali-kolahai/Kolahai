@@ -255,6 +255,28 @@
   box-shadow: var(--shadow-sun-press);
 }
 
+/* A physical key: raised at rest, sinks under the finger, and clicks on press. */
+@utility btn-sun-press {
+  background-image: var(--gradient-sun);
+  color: var(--sun-foreground);
+  border-bottom: 4px solid var(--sun-deep);
+  box-shadow: var(--shadow-sun);
+  cursor: pointer;
+  user-select: none;
+  transition: translate 90ms ease-out, box-shadow 90ms ease-out, filter 90ms ease-out;
+
+  &:hover {
+    filter: brightness(1.06);
+  }
+
+  &:active,
+  &[data-pressed="true"] {
+    translate: 0 4px;
+    box-shadow: var(--shadow-sun-press);
+    filter: brightness(0.94);
+  }
+}
+
 @utility bg-facility {
   background-image: var(--gradient-facility);
 }

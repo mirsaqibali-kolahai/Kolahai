@@ -9,6 +9,7 @@ import { SiteFooter, SiteHeader, useOrderTarget } from "@/components/site-chrome
 import { JarImage } from "@/components/jar-image";
 import { Button } from "@/components/ui/button";
 import { authQueryOptions } from "@/hooks/use-auth";
+import { usePressSound } from "@/hooks/use-press-sound";
 import { JAR_PRICE_PAISE, formatRupees } from "@/lib/pricing";
 import { publicBusinessSettingsQuery } from "@/lib/public-content-queries";
 import { primaryRole } from "@/lib/roles";
@@ -79,6 +80,7 @@ function WithBusiness({ fallback, children }: { fallback: ReactNode; children: (
 function Index() {
   const order = useOrderTarget();
   const price = formatRupees(JAR_PRICE_PAISE);
+  const { pressed, handlers } = usePressSound();
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -129,7 +131,13 @@ function Index() {
               </p>
 
               <div className="mt-6 flex flex-wrap items-center gap-4">
-                <Button asChild variant="sun3d" className="h-14 rounded-full px-9 text-lg">
+                <Button
+                  asChild
+                  variant="sun3d"
+                  className="h-14 rounded-full px-9 text-lg"
+                  data-pressed={pressed ? "true" : "false"}
+                  {...handlers}
+                >
                   <Link to={order.to}>
                     {order.label}
                     <ArrowRight className="size-5" />
