@@ -197,7 +197,7 @@ function Index() {
           <WithBusiness fallback={null}>{(b) => <FacilitySection phone={b.phone} />}</WithBusiness>
         </div>
       </main>
-      <WithBusiness fallback={null}>{(b) => <SiteFooter phone={b.phone} />}</WithBusiness>
+      <SiteFooter />
     </div>
   );
 }

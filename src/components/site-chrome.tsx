@@ -72,21 +72,19 @@ export function SiteHeader({ phone }: { phone: string }) {
 }
 
 const footerLink =
-  "inline-flex h-9 items-center gap-1.5 rounded-full bg-secondary px-3.5 font-semibold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground";
+  "inline-flex h-10 items-center rounded-full bg-secondary px-4 font-semibold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground";
 const socialLink =
-  "inline-flex size-12 shrink-0 items-center justify-center rounded-2xl transition-transform motion-safe:hover:-translate-y-1 motion-safe:hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring";
+  "inline-flex size-10 shrink-0 items-center justify-center rounded-full transition-transform motion-safe:hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring";
 
-export function SiteFooter({ phone }: { phone: string }) {
+export function SiteFooter() {
   return (
     <footer className="mt-4 border-t border-border/60 bg-card">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div className="flex items-center gap-3">
+      <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-4 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:justify-between sm:px-6">
+        <div className="flex items-center gap-2.5">
           <JarMark className="size-8 shrink-0" />
-          <div>
-            <p>Srinagar, Kashmir</p>
-          </div>
+          <p>Srinagar, Kashmir</p>
         </div>
-        <nav aria-label="Support and account" className="flex flex-wrap items-center gap-2">
+        <nav aria-label="Social media and staff login" className="flex items-center gap-2">
           <a
             href="https://www.facebook.com/share/1F4sjDuq1F/"
             target="_blank"
@@ -95,7 +93,7 @@ export function SiteFooter({ phone }: { phone: string }) {
             title="Facebook"
             className={`${socialLink} social-facebook`}
           >
-            <Facebook className="size-6" aria-hidden="true" />
+            <Facebook className="size-5" aria-hidden="true" />
           </a>
           <a
             href="https://www.instagram.com/kolahaiblu?knvt=MWplb3lsMTNyMjF5cw=="
@@ -105,20 +103,15 @@ export function SiteFooter({ phone }: { phone: string }) {
             title="Instagram"
             className={`${socialLink} social-instagram`}
           >
-            <Instagram className="size-6" aria-hidden="true" />
+            <Instagram className="size-5" aria-hidden="true" />
           </a>
-          {phone ? (
-            <a href={`tel:${phone}`} className={footerLink}>
-              <Phone className="size-3.5" />
-              Support
-            </a>
-          ) : null}
+          <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
           <Link to="/driver-login" className={footerLink}>Driver login</Link>
           <Link to="/admin-login" className={footerLink}>Admin login</Link>
         </nav>
       </div>
-      <p className="mx-auto w-full max-w-6xl px-4 pb-5 text-center text-xs text-muted-foreground sm:px-6">
-        Kolahai Registered trademark of Aquamarine
+      <p className="mx-auto w-full max-w-6xl border-t border-border/60 px-4 py-3 text-center text-xs text-muted-foreground sm:px-6">
+        Kolahai® is a registered trademark
       </p>
     </footer>
   );
