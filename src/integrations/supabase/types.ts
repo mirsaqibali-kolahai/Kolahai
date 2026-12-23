@@ -109,6 +109,25 @@ export type Database = {
         }
         Relationships: []
       }
+      delivery_holidays: {
+        Row: {
+          created_at: string
+          holiday_date: string
+          note: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          holiday_date: string
+          note?: string
+        }
+        Update: {
+          created_at?: string
+          holiday_date?: string
+          note?: string
+        }
+        Relationships: []
+      }
       delivery_routes: {
         Row: {
           capacity_jars: number
@@ -501,6 +520,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_delivery_holiday: {
+        Args: { _date: string; _note?: string }
+        Returns: number
+      }
       add_driver: { Args: { _email: string }; Returns: undefined }
       admin_cancel_order: { Args: { _id: string }; Returns: boolean }
       admin_payment_overview: {
@@ -571,6 +594,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      delivery_closed_days: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       delivery_cycle_clock: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -599,6 +626,7 @@ export type Database = {
           total_orders: number
         }[]
       }
+      delivery_is_holiday: { Args: { _date: string }; Returns: boolean }
       delivery_point_open: {
         Args: { _lat: number; _lng: number }
         Returns: boolean
@@ -662,6 +690,7 @@ export type Database = {
         Returns: boolean
       }
       publish_water_quality_report: { Args: { _id: string }; Returns: boolean }
+      remove_delivery_holiday: { Args: { _date: string }; Returns: boolean }
       remove_driver: { Args: { _email: string }; Returns: undefined }
       save_business_settings: {
         Args: { _fssai: string; _phone: string }

@@ -1,0 +1,1 @@
+revoke insert, update, delete, truncate, references, trigger on public.delivery_holidays from anon, authenticated; revoke select on public.delivery_holidays from anon;

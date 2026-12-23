@@ -10,6 +10,12 @@ They run on a throwaway PostgreSQL built from `drizzle/migrations` (stub `auth.u
 
 ## Final readiness drills (19 Dec 2026)
 
+## Holiday checks
+
+After applying all migrations, run `src/test/delivery-holidays.integration.sql` on the isolated database with an admin role seeded. It checks admin-only changes, tomorrow-or-later validation, retained bookings, holiday-aware automatic dates, both calendars, mid-week and consecutive holidays, a 71-day closure, reopening and grants. Run once with zones and once without; never run it on production. `delivery-holidays-migration.sql` is the original staging draft of migration 0026, not an additional migration to apply after 0026.
+
+### Readiness drill order
+
 Run after `seed.sql`, in this order; paths inside the scripts expect them under `/tmp/final` and the database under `/tmp/staging`.
 
 - `final_seed.sql` — two customers, an admin, addresses, six orders in every payment state and today's two routes.

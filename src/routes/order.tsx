@@ -29,6 +29,7 @@ import { jarReminder, refillCount } from "@/lib/order-jars";
 import { myOrdersQuery } from "@/lib/order-queries";
 import { deliveryAvailabilityAtQuery, checkoutSettingsQuery, zoneMapQuery } from "@/lib/delivery-queries";
 import { isDeliverable } from "@/lib/zones";
+import { closedDeliveryDaysQuery } from "@/lib/holiday-queries";
 import { dayHasRoom, firstDayWithRoom, formatLongDeliveryDate, fullyBookedMessage, localDeliveryDate } from "@/lib/delivery-planner";
 import type { OrderInput } from "@/lib/order-schema";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -178,7 +179,9 @@ function OrderPage() {
   const served = place === null || isDeliverable(zoneMap, place);
   // Remaining places per day in the zone of the delivery pin, refreshed as other customers book.
   const { data: zoneDays } = useQuery({ ...deliveryAvailabilityAtQuery(place ? { lat: place.lat, lng: place.lng } : null), placeholderData: keepPreviousData, refetchInterval: 20_000, refetchOnWindowFocus: true });
-  const days = served ? zoneDays ?? [] : [];
+  const { data: closedDays = [] } = useQuery(closedDeliveryDaysQuery);
+  // Hide a closed date immediately, even if the availability read is still refreshing.
+  const days = served ? (zoneDays ?? []).filter((day) => !closedDays.includes(day.date)) : [];
 
   function applyAddress(a: (typeof addresses)[number]) {
     setAddressId(a.id);
@@ -522,7 +525,8 @@ function OrderPage() {
           <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{!place ? "Confirm your delivery location to see available dates." : !served ? "Delivery isn't available for your saved address right now." : !zoneDays ? "Checking available delivery dates…" : selectedDay ? `Delivery on ${formatLongDeliveryDate(selectedDay.date)}` : nextDay && days[0] ? fullyBookedMessage(localDeliveryDate(), days[0].date, nextDay.date).replace(" Would you like to proceed?", "") : "All delivery days this week are fully booked."}</span>
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">Daily cutoff {deliverySettings.cutoff_time.slice(0, 5)} · Srinagar time. You confirm the date before the order is placed.</p>
+        {closedDays.length > 0 ? <p className="mt-2 rounded-xl bg-secondary p-3 text-sm text-primary">Closed for delivery: {closedDays.map(formatLongDeliveryDate).join(" · ")}. Choose one of the open dates above.</p> : null}
+        <p className="mt-1 text-xs text-muted-foreground">Daily cutoff {deliverySettings.cutoff_time.slice(0, 5)} · Srinagar time. Holidays are skipped. You confirm the date before the order is placed.</p>
       </fieldset>
       </Section>
 

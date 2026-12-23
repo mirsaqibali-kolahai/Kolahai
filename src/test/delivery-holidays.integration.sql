@@ -1,5 +1,18 @@
 -- Holiday rules against the real booking trigger; the fixture subtransaction always rolls back.
--- Needs one admin in user_roles (the test acts as that admin through request.jwt.claim.sub).
+-- Run only on the isolated staging database. Needs one admin in user_roles.
+-- The test acts as that admin through request.jwt.claim.sub.
+do $$ begin
+ if has_function_privilege('anon','public.add_delivery_holiday(date,text)','execute')
+   or has_function_privilege('anon','public.remove_delivery_holiday(date)','execute')
+   or has_table_privilege('authenticated','public.delivery_holidays','insert')
+   or has_table_privilege('authenticated','public.delivery_holidays','update')
+   or has_table_privilege('authenticated','public.delivery_holidays','delete') then
+  raise exception 'Holiday changes are not restricted to admin-checked functions';
+ end if;
+ if not has_function_privilege('anon','public.delivery_closed_days()','execute') then
+  raise exception 'Visitors cannot read closed dates';
+ end if;
+end $$;
 do $$
 declare _admin uuid; _base date:=public.first_open_delivery_date(); _customer uuid:=gen_random_uuid(); _error text; _date date; _booked integer; _lat float8:=34.08; _lng float8:=74.81;
 begin
@@ -32,6 +45,8 @@ begin
   if exists(select 1 from public.delivery_availability_at(_lat,_lng) a where a.delivery_date=_base) then raise exception 'Holiday is still offered at checkout'; end if;
   if not exists(select 1 from public.delivery_availability_at(_lat,_lng) a where a.delivery_date=_base+1) then raise exception 'Next working day is not offered'; end if;
   if exists(select 1 from public.delivery_availability_at(null,null) a where a.delivery_date=_base) then raise exception 'Holiday is offered before a pin is chosen'; end if;
+  if exists(select 1 from public.delivery_availability() a where a.delivery_date=_base) then raise exception 'Holiday is offered on the fleet calendar'; end if;
+  if not exists(select 1 from public.delivery_closed_days() d where d=_base) then raise exception 'Closed date is not shown to visitors'; end if;
   -- Choosing the holiday is refused; an order without a chosen day lands on the next working day.
   _error:=null; begin
    insert into public.orders(customer_id,customer_name,phone,address,lat,lng,quantity,unit_price_paise,total_paise,delivery_date,order_number) values (_customer,'Holiday fixture','9876543210','Fixture',_lat,_lng,1,9900,9900,_base,'KB-9'||floor(random()*1000000000000000)::bigint);
@@ -56,6 +71,11 @@ begin
   perform set_config('request.jwt.claim.sub',_admin::text,true);
   if not public.remove_delivery_holiday(_base) or not public.remove_delivery_holiday(_base+1) then raise exception 'Holiday not removed'; end if;
   if public.first_open_delivery_date()<>_base then raise exception 'Reopened day is not the first open day again'; end if;
+  if exists(select 1 from public.delivery_closed_days() d where d=_base) then raise exception 'Reopened date still shown as closed'; end if;
+  -- There is no arbitrary limit on consecutive holidays: skip a long closure too.
+  insert into public.delivery_holidays(holiday_date,note) select _base+i,'Long closure' from generate_series(0,70) i on conflict(holiday_date) do nothing;
+  if public.first_open_delivery_date()<>_base+71 then raise exception 'Long closure returned a holiday as open'; end if;
+  delete from public.delivery_holidays where holiday_date between _base and _base+70;
   insert into public.orders(customer_id,customer_name,phone,address,lat,lng,quantity,unit_price_paise,total_paise,delivery_date,order_number) values (_customer,'Holiday fixture','9876543210','Fixture',_lat,_lng,1,9900,9900,_base,'KB-9'||floor(random()*1000000000000000)::bigint);
   raise exception 'ROLLBACK_FIXTURE';
  exception when others then

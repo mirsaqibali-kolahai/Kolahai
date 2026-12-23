@@ -15,6 +15,8 @@ import { CycleDetail, CycleHeader, CycleHistory, LiveOperations, useOrdersLive }
 import { cycleClockQuery, cycleOrdersQuery, cycleSummariesQuery } from "@/lib/cycle-queries";
 import { UNDATED_CYCLE, cycleFromParam } from "@/lib/delivery-cycles";
 import { DeliverySetup } from "@/components/delivery-setup";
+import { DeliveryHolidays } from "@/components/delivery-holidays";
+import { deliveryHolidaysQuery } from "@/lib/holiday-queries";
 import { DeliveryZones, DriverZoneSelect } from "@/components/delivery-zones";
 import { BusinessSettings, NewJarPriceSettings, ReportManager } from "@/components/business-admin";
 import { useServerFn } from "@tanstack/react-start";
@@ -31,6 +33,7 @@ const VIEWS = [
   { id: "payments", label: "Payments" },
   { id: "drivers", label: "Drivers" },
   { id: "zones", label: "Delivery zones" },
+  { id: "holidays", label: "Holidays" },
   { id: "customers", label: "Customers" },
   { id: "delivery setup", label: "Delivery setup" },
   { id: "lab reports", label: "Lab reports" },
@@ -69,6 +72,7 @@ export const Route = createFileRoute("/_authenticated/owner")({
     context.queryClient.ensureQueryData(deliveryBatchesQuery),
     context.queryClient.ensureQueryData(vehicleSettingsQuery),
     context.queryClient.ensureQueryData(deliveryZonesQuery),
+    context.queryClient.ensureQueryData(deliveryHolidaysQuery(clock.today)),
     context.queryClient.ensureQueryData(waterQualityReportsQuery),
     context.queryClient.ensureQueryData(paymentOverviewQuery),
     context.queryClient.ensureQueryData(onlinePaymentOrdersQuery),
@@ -99,6 +103,7 @@ function OwnerDashboard() {
     queryClient.invalidateQueries({ queryKey: ["delivery-batches"] }),
     queryClient.invalidateQueries({ queryKey: ["delivery-zones"] }),
     queryClient.invalidateQueries({ queryKey: ["delivery-cycle-clock"] }),
+    queryClient.invalidateQueries({ queryKey: ["delivery-holidays"] }),
   ]);
   const add = useMutation({
     mutationFn: async (value: { email: string; password: string }) => {
@@ -138,6 +143,7 @@ function OwnerDashboard() {
       {view === "lab reports" ? <section className="mt-5"><ReportManager /></section> : null}
       {view === "settings" ? <section className="mt-5"><div className="space-y-8"><NewJarPriceSettings /><BusinessSettings /></div></section> : null}
       {view === "zones" ? <section className="mt-5"><DeliveryZones /></section> : null}
+      {view === "holidays" ? <section className="mt-5"><DeliveryHolidays /></section> : null}
       {view === "delivery setup" ? <section className="mt-5"><DeliverySetup /></section> : null}
       {view === "drivers" ? <section className="mt-5">
         <h2 className="text-lg font-semibold">Approved drivers</h2>
