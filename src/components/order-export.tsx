@@ -22,16 +22,16 @@ async function buildWorkbook(date: string | null): Promise<{ blob: Blob; count: 
   if (!all.length) return null;
   const orders = exportOrder(all);
   const customerIds = [...new Set(orders.map((o) => o.customer_id))];
-  const types = new Map<string, string | null>();
+  const customers = new Map<string, { type: string | null; number: string }>();
   for (let i = 0; i < customerIds.length; i += 200) {
-    const { data, error } = await supabase.from("profiles").select("user_id,customer_type").in("user_id", customerIds.slice(i, i + 200));
+    const { data, error } = await supabase.from("profiles").select("user_id,customer_type,customer_number").in("user_id", customerIds.slice(i, i + 200));
     if (error) throw new Error("Couldn't read customer details. Please try again.");
-    for (const p of data) types.set(p.user_id, p.customer_type);
+    for (const p of data) customers.set(p.user_id, { type: p.customer_type, number: p.customer_number });
   }
   const { default: writeXlsxFile } = await import("write-excel-file/browser");
   const rows = [
     EXPORT_HEADERS.map((value) => ({ value, fontWeight: "bold" as const })),
-    ...orders.map((o) => exportRow(o, types.get(o.customer_id) ?? null).map((value) => ({ value }))),
+    ...orders.map((o) => exportRow(o, customers.get(o.customer_id)?.type ?? null, customers.get(o.customer_id)?.number ?? "").map((value) => ({ value }))),
   ];
   const blob = await writeXlsxFile(rows, { sheet: "Orders", columns: EXPORT_COLUMN_WIDTHS.map((width) => ({ width })) }).toBlob();
   return { blob, count: orders.length };

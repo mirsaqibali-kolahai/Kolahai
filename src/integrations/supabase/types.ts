@@ -426,6 +426,7 @@ export type Database = {
           contact_name: string
           created_at: string
           customer_name: string
+          customer_number: string
           customer_type: string | null
           email: string
           landmark: string
@@ -440,6 +441,7 @@ export type Database = {
           contact_name?: string
           created_at?: string
           customer_name?: string
+          customer_number?: string
           customer_type?: string | null
           email?: string
           landmark?: string
@@ -453,6 +455,7 @@ export type Database = {
           contact_name?: string
           created_at?: string
           customer_name?: string
+          customer_number?: string
           customer_type?: string | null
           email?: string
           landmark?: string
@@ -680,6 +683,10 @@ export type Database = {
       my_cancellable_order_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]
+      }
+      next_customer_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       order_cancellation_open: {
         Args: { _delivery_date: string }

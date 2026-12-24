@@ -8,6 +8,7 @@ import { OrderExport } from "@/components/order-export";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { cycleClockQuery, cycleOrdersQuery, cycleSummariesQuery } from "@/lib/cycle-queries";
+import { customerNumbersQuery } from "@/lib/profile-queries";
 import { cycleParam, cyclePhase, emptyCycle, formatCountdown, isCycleReadOnly, nextDeliveryDate, pendingDelivery, type CyclePhase, type CycleSummary } from "@/lib/delivery-cycles";
 import { addDays, formatDeliveryDate, formatLongDeliveryDate } from "@/lib/delivery-planner";
 import { deliverySettingsQuery } from "@/lib/delivery-queries";
@@ -142,6 +143,7 @@ function CycleOrders({ date, readOnly }: { date: string | null; readOnly: boolea
   const queryClient = useQueryClient();
   const { data: orders, isPending, isError } = useQuery(cycleOrdersQuery(date));
   const { data: drivers } = useSuspenseQuery(driversQuery);
+  const { data: customerNumbers } = useQuery({ ...customerNumbersQuery((orders ?? []).map((o) => o.customer_id)), enabled: !!orders?.length });
   const [filter, setFilter] = useState("all");
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["orders"] });
   const shown = (orders ?? []).filter((o) => filter === "all" || o.status === filter);
@@ -158,7 +160,7 @@ function CycleOrders({ date, readOnly }: { date: string | null; readOnly: boolea
       {orders && orders.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No orders booked for this delivery cycle yet.</p> : null}
       {orders && orders.length > 0 && shown.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No orders with this status.</p> : null}
       <div className="mt-3 flex flex-col gap-3">
-        {shown.map((o) => <AdminOrder key={o.id} order={o} drivers={drivers} refresh={refresh} readOnly={readOnly} />)}
+        {shown.map((o) => <AdminOrder key={o.id} order={o} customerNumber={customerNumbers?.[o.customer_id]} drivers={drivers} refresh={refresh} readOnly={readOnly} />)}
       </div>
     </section>
   );
@@ -272,7 +274,7 @@ export function CycleDetail({ date }: { date: string | null }) {
   );
 }
 
-function AdminOrder({ order, drivers, refresh, readOnly }: { order: Order; drivers: Driver[]; refresh: () => Promise<unknown>; readOnly: boolean }) {
+function AdminOrder({ order, customerNumber, drivers, refresh, readOnly }: { order: Order; customerNumber: string | undefined; drivers: Driver[]; refresh: () => Promise<unknown>; readOnly: boolean }) {
   const [driver, setDriver] = useState(order.driver_id ?? "");
   const sendRefund = useServerFn(refundCancelledOrder);
   const refund = useMutation({
@@ -303,6 +305,7 @@ function AdminOrder({ order, drivers, refresh, readOnly }: { order: Order; drive
   });
   const open = !readOnly && (order.status === "placed" || order.status === "out_for_delivery");
   return <OrderCard order={order} showCustomer>
+    {customerNumber ? <p className="w-full text-sm">Customer ID: <span className="font-medium">{customerNumber}</span></p> : null}
     <p className="w-full text-sm">Contact: <a className="font-medium text-primary" href={`tel:+91${order.phone}`}>{order.phone}</a></p>
     <p className="w-full text-xs text-muted-foreground">Driver: {drivers.find((d) => d.userId === order.driver_id)?.email ?? (order.driver_id ? "Previously assigned account" : "Waiting for an available driver")}</p>
     <Button asChild size="sm" variant="outline"><a href={stopNavigationUrl(order)} target="_blank" rel="noreferrer"><Navigation />Open location in Maps</a></Button>

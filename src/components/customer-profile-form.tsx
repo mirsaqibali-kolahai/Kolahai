@@ -57,6 +57,7 @@ export function CustomerProfileForm({ profile, onboarding = false }: { profile: 
         jar={onboarding}
       />
       <div className="mt-4 space-y-5 rounded-3xl bg-card p-5 shadow-card sm:p-6">
+        {onboarding ? null : <p className="rounded-xl bg-ice px-3 py-2 text-sm">Your Customer ID: <span className="font-bold text-primary">{profile.customer_number}</span></p>}
         <fieldset>
           <legend className="mb-3 font-display text-lg font-bold">How will you be using Kolahai Blu?</legend>
           <div className="grid grid-cols-2 gap-3">
