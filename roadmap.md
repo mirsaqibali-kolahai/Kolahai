@@ -25,6 +25,7 @@
 - Online payment choice: checkout offers Pay on delivery (default) or Pay online now through Razorpay (test mode); unfinished payments keep the order booked with a Pay online now button on My orders; drivers see "paid online, collect ₹0"; admin cycle totals show Payment received online, To collect on delivery and Refunds waiting; cancelled paid orders are refunded automatically, with a Send refund button for the admin if that fails; Excel shows the payment status. Checked on a phone-sized screen: choice at checkout, Razorpay sheet opening with ₹99, fallback when payment is not completed, paid display for customer and admin, refund flag after cancellation; 63 automated tests pass. Test order KB-000054 and its address removed.
 
 ## Open
+- Meta measurement in progress: persistent per-purpose consent, campaign-tagged public links, InitiateCheckout and Razorpay-verified Purchase events, privacy notice; browser checks and final regression tests remain.
 - Check simplified homepage on phone and desktop: three promotional panels, Our water card and bottom FSSAI removed; How it works preserved.
 - Launch conditions for the owner: make one real ₹99 online payment, cancel it and confirm the refund (Razorpay is connected with live keys, so no real payment was tested); add a second zone and driver before aiming at 200 orders a day; restore the 18 Dec export into a separate project to prove a real restore.
 - Optional hardening not applied: remove visitor table permissions on orders, roles, drivers, addresses and zones (they already return nothing).

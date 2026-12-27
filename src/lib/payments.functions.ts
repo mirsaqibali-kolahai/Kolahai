@@ -1,11 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { CheckoutDetails } from "./payments";
+import type { CheckoutDetails, VerifiedPayment } from "./payments";
 
 const orderRef = z.object({ orderId: z.string().uuid() });
 
 type StartResult = { ok: true; checkout: CheckoutDetails } | { ok: false; paid: boolean; error: string };
+type ConfirmResult = { paid: boolean; confirmation?: VerifiedPayment };
 
 const UNAVAILABLE = "Online payment isn't available right now. You can pay the driver at your door.";
 
@@ -30,12 +31,16 @@ export const startOnlinePayment = createServerFn({ method: "POST" })
 export const confirmOnlinePayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => orderRef.parse(d))
-  .handler(async ({ data, context }): Promise<{ paid: boolean }> => {
+  .handler(async ({ data, context }): Promise<ConfirmResult> => {
     const { data: own, error } = await context.supabase.from("orders").select("id").eq("id", data.orderId).eq("customer_id", context.userId).maybeSingle();
     if (error || !own) return { paid: false };
     try {
       const { confirmOrderPayment } = await import("./razorpay.server");
-      return { paid: (await confirmOrderPayment(own.id)) === "paid" };
+      if ((await confirmOrderPayment(own.id)) !== "paid") return { paid: false };
+      // Meta receives only this server-confirmed amount, never a total supplied by the browser.
+      const { data: paidOrder, error: paidError } = await context.supabase.from("orders").select("id,total_paise,payment_status,paid_at").eq("id", own.id).eq("customer_id", context.userId).maybeSingle();
+      if (paidError || !paidOrder || paidOrder.payment_status !== "paid" || !paidOrder.paid_at) return { paid: true };
+      return { paid: true, confirmation: { orderId: paidOrder.id, value: paidOrder.total_paise / 100, currency: "INR", paidAt: paidOrder.paid_at } };
     } catch (e) {
       console.error("confirmOnlinePayment failed", e instanceof Error ? e.message : e);
       return { paid: false };

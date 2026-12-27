@@ -110,9 +110,10 @@ export function SiteFooter() {
           <Link to="/admin-login" className={footerLink}>Admin login</Link>
         </nav>
       </div>
-      <p className="mx-auto w-full max-w-6xl border-t border-border/60 px-4 py-3 text-center text-xs text-muted-foreground sm:px-6">
-        Kolahai® is a registered trademark
-      </p>
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-center gap-4 border-t border-border/60 px-4 py-3 text-center text-xs text-muted-foreground sm:px-6">
+        <span>Kolahai® is a registered trademark</span>
+        <Link to="/privacy" className="underline underline-offset-4">Privacy</Link>
+      </div>
     </footer>
   );
 }

@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DriverLoginRouteImport } from './routes/driver-login'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as OrderRouteImport } from './routes/order'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as StaffRouteImport } from './routes/staff'
 import { Route as WaterQualityRouteImport } from './routes/water-quality'
@@ -64,6 +65,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const OrderRoute = OrderRouteImport.update({
   id: '/order',
   path: '/order',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -152,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/driver-login': typeof DriverLoginRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/order': typeof OrderRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/staff': typeof StaffRoute
   '/water-quality': typeof WaterQualityRoute
@@ -175,6 +182,7 @@ export interface FileRoutesByTo {
   '/driver-login': typeof DriverLoginRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/order': typeof OrderRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/staff': typeof StaffRoute
   '/water-quality': typeof WaterQualityRoute
@@ -200,6 +208,7 @@ export interface FileRoutesById {
   '/driver-login': typeof DriverLoginRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/order': typeof OrderRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/staff': typeof StaffRoute
   '/water-quality': typeof WaterQualityRoute
@@ -225,6 +234,7 @@ export interface FileRouteTypes {
     | '/driver-login'
     | '/forgot-password'
     | '/order'
+    | '/privacy'
     | '/reset-password'
     | '/staff'
     | '/water-quality'
@@ -248,6 +258,7 @@ export interface FileRouteTypes {
     | '/driver-login'
     | '/forgot-password'
     | '/order'
+    | '/privacy'
     | '/reset-password'
     | '/staff'
     | '/water-quality'
@@ -272,6 +283,7 @@ export interface FileRouteTypes {
     | '/driver-login'
     | '/forgot-password'
     | '/order'
+    | '/privacy'
     | '/reset-password'
     | '/staff'
     | '/water-quality'
@@ -297,6 +309,7 @@ export interface RootRouteChildren {
   DriverLoginRoute: typeof DriverLoginRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   OrderRoute: typeof OrderRoute
+  PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   StaffRoute: typeof StaffRoute
   WaterQualityRoute: typeof WaterQualityRoute
@@ -356,6 +369,13 @@ declare module '@tanstack/react-router' {
       path: '/order'
       fullPath: '/order'
       preLoaderRoute: typeof OrderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -497,6 +517,7 @@ const rootRouteChildren: RootRouteChildren = {
   DriverLoginRoute: DriverLoginRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   OrderRoute: OrderRoute,
+  PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   StaffRoute: StaffRoute,
   WaterQualityRoute: WaterQualityRoute,

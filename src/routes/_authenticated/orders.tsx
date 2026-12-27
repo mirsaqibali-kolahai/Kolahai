@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { requireArea } from "@/lib/role-guard";
 import { CANCELLATION_CLOSED_MESSAGE, cancellableOrderIdsQuery, myOrdersQuery } from "@/lib/order-queries";
+import { trackMetaPurchase } from "@/lib/meta-events";
 
 export const Route = createFileRoute("/_authenticated/orders")({
   head: () => ({

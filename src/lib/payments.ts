@@ -3,6 +3,14 @@ import type { Tables } from "@/integrations/supabase/types";
 /** How the customer chose to pay at checkout. */
 export type PaymentMethod = "cod" | "online";
 
+/** Non-personal measurement data returned only after the saved order is confirmed paid. */
+export interface VerifiedPayment {
+  orderId: string;
+  value: number;
+  currency: "INR";
+  paidAt: string;
+}
+
 /** What the browser needs to open the Razorpay payment sheet for one order. */
 export interface CheckoutDetails { keyId: string; rzpOrderId: string; amount: number; currency: string; name: string; phone: string; orderNumber: string }
 

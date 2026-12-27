@@ -16,6 +16,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { RECOVERY_EVENT, RECOVERY_FLAG } from "@/lib/auth-schema";
 import { MetaPixel } from "@/components/meta-pixel";
+import consentDefaults from "../lib/consent-defaults.js?raw";
 
 function NotFoundComponent() {
   return (
@@ -79,6 +80,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
+    scripts: [{ children: consentDefaults }],
     // Replace these placeholders with the app's name and description when first building the app.
     // Each content route, / included, must still set its own head(). Never add og:image or
     // twitter:image here: every page without its own would inherit the root's preview image.

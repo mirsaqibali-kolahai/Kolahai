@@ -23,6 +23,7 @@ import { RouteError, RouteNotFound } from "@/components/route-states";
 import { orderInputSchema } from "@/lib/order-schema";
 import { placeOrder } from "@/lib/orders.functions";
 import { useOnlinePayment } from "@/hooks/use-online-payment";
+import { trackMetaCheckout } from "@/lib/meta-events";
 import type { PaymentMethod } from "@/lib/payments";
 import { JAR_PRICE_PAISE, MAX_JARS, formatRupees, newJarChargePaise, waterChargePaise } from "@/lib/pricing";
 import { jarReminder, refillCount } from "@/lib/order-jars";
@@ -328,6 +329,7 @@ function OrderPage() {
       return;
     }
     // The delivery date is always shown and confirmed before the order is sent.
+    void trackMetaCheckout((waterChargePaise(parsed.data.quantity) + newJarChargePaise(parsed.data.newJars, newJarPrice)) / 100);
     setReview(dayHasRoom(target, parsed.data.quantity)
       ? { mode: "confirm", date: target.date, fullDate: target.date, input: parsed.data }
       : { mode: "full", date: next.date, fullDate: target.date, input: parsed.data });

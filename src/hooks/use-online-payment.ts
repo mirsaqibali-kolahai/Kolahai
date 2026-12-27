@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { toast } from "sonner";
 import { confirmOnlinePayment, startOnlinePayment } from "@/lib/payments.functions";
 import { openCheckout } from "@/lib/razorpay-checkout";
+import { trackMetaPurchase } from "@/lib/meta-events";
 
 /** Pays for one of the customer's orders online. Resolves to whether Razorpay confirmed the money; never throws. */
 export function useOnlinePayment() {
@@ -13,7 +14,9 @@ export function useOnlinePayment() {
       const started = await start({ data: { orderId } });
       if (!started.ok) return started.paid ? { paid: true } : { paid: false, error: started.error };
       await openCheckout(started.checkout, (message) => toast.error(message));
-      return await confirm({ data: { orderId } });
+      const outcome = await confirm({ data: { orderId } });
+      if (outcome.confirmation) await trackMetaPurchase(outcome.confirmation);
+      return { paid: outcome.paid };
     } catch {
       return { paid: false, error: "Online payment isn't available right now. You can pay the driver at your door." };
     }

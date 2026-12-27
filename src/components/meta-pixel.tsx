@@ -1,83 +1,115 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { canTrack, needsAnswer, onConsentChange, readChoice, saveChoices, type Choice, type Purpose } from "@/lib/consent";
+import { canTrackMetaPage, initializePixel } from "@/lib/meta-events";
 
-export const META_PIXEL_ID = "1912894723168057";
+const PURPOSES: Purpose[] = ["analytics", "advertising"];
+const NOTICE_VERSION = "2026-12-27-meta-v1";
 
-// Keep personal account, checkout, staff and callback URLs out of advertising tracking.
-export function canTrackMetaPage(host: string, pathname: string, search: string, hash: string): boolean {
-  return ["kolahai.com", "www.kolahai.com", "kolahai.lovable.app"].includes(host)
-    && ["/", "/water-quality"].includes(pathname) && !search && !hash;
-}
-
-interface PixelQueue {
-  (...args: unknown[]): void;
-  callMethod?: (...args: unknown[]) => void;
-  queue: unknown[][];
-  push: PixelQueue;
-  loaded: boolean;
-  version: string;
-}
-
-declare global { interface Window { fbq?: PixelQueue; _fbq?: PixelQueue } }
-
-function initializePixel(): PixelQueue {
-  if (window.fbq) return window.fbq;
-  const fbq = ((...args: unknown[]) => {
-    if (fbq.callMethod) fbq.callMethod(...args);
-    else fbq.queue.push(args);
-  }) as PixelQueue;
-  fbq.queue = [];
-  fbq.push = fbq;
-  fbq.loaded = true;
-  fbq.version = "2.0";
-  window.fbq = fbq;
-  window._fbq = fbq;
-  // No automatic form matching or automatic event collection.
-  fbq("set", "autoConfig", false, META_PIXEL_ID);
-  fbq("init", META_PIXEL_ID);
-  const script = document.createElement("script");
-  script.async = true;
-  script.src = "https://connect.facebook.net/en_US/fbevents.js";
-  document.head.appendChild(script);
-  return fbq;
+/** Keep a local receipt of the notice and choices shown; permission itself is read only through consent.ts. */
+function recordNotice(choices: Partial<Record<Purpose, Choice>>, surface: "banner" | "settings") {
+  try {
+    localStorage.setItem("kolahai.consent-notice", JSON.stringify({ version: NOTICE_VERSION, at: Date.now(), surface, choices, privacy: "/privacy" }));
+  } catch { /* Consent still applies for this tab when storage is unavailable. */ }
 }
 
 export function MetaPixel() {
   const location = useLocation();
-  const [eligible, setEligible] = useState(false);
-  const [consent, setConsent] = useState<"unset" | "allow" | "decline">("unset");
+  const [bannerNeeded, setBannerNeeded] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [analytics, setAnalytics] = useState(false);
+  const [advertising, setAdvertising] = useState(false);
+  const [privacySignal, setPrivacySignal] = useState(false);
   const lastPage = useRef<string | null>(null);
 
   useEffect(() => {
-    const allowedPage = canTrackMetaPage(window.location.hostname, window.location.pathname, window.location.search, window.location.hash);
-    setEligible(allowedPage);
-    if (!allowedPage || consent !== "allow") {
-      window.fbq?.("consent", "revoke");
-      lastPage.current = null;
-      return;
-    }
-    const fbq = initializePixel();
-    fbq("consent", "grant");
-    if (lastPage.current !== location.pathname) {
-      fbq("track", "PageView");
-      lastPage.current = location.pathname;
-    }
-  }, [location.href, location.pathname, consent]);
+    let active = true;
+    const sync = async () => {
+      const [needed, allowed] = await Promise.all([needsAnswer(PURPOSES), canTrack("advertising")]);
+      if (!active) return;
+      setBannerNeeded(needed);
+      setAnalytics(readChoice("analytics") === "granted");
+      setAdvertising(readChoice("advertising") === "granted");
+      setPrivacySignal((navigator as unknown as { globalPrivacyControl?: boolean }).globalPrivacyControl === true);
+      const allowedPage = canTrackMetaPage(window.location.hostname, window.location.pathname, window.location.search, window.location.hash);
+      if (!allowedPage || !allowed) {
+        window.fbq?.("consent", "revoke");
+        lastPage.current = null;
+        return;
+      }
+      const fbq = initializePixel();
+      fbq("consent", "grant");
+      if (lastPage.current !== location.pathname) {
+        fbq("track", "PageView");
+        lastPage.current = location.pathname;
+      }
+    };
+    const unsubscribe = onConsentChange(() => void sync());
+    void sync();
+    return () => { active = false; unsubscribe(); };
+  }, [location.href, location.pathname]);
 
-  if (!eligible) return null;
-  if (consent !== "unset") return (
-    <button className="fixed bottom-2 left-2 z-50 rounded-lg bg-background px-3 py-2 text-xs shadow-sm" onClick={() => setConsent("unset")}>
-      Advertising preferences
+  function persist(choices: Partial<Record<Purpose, Choice>>, surface: "banner" | "settings") {
+    saveChoices(choices);
+    recordNotice(choices, surface);
+    setBannerNeeded(false);
+    setSettingsOpen(false);
+  }
+
+  function openSettings() {
+    setAnalytics(readChoice("analytics") === "granted");
+    setAdvertising(readChoice("advertising") === "granted");
+    setPrivacySignal((navigator as unknown as { globalPrivacyControl?: boolean }).globalPrivacyControl === true);
+    setSettingsOpen(true);
+  }
+
+  const panelOpen = bannerNeeded || settingsOpen;
+  if (!panelOpen) return (
+    <button className="fixed bottom-2 left-2 z-50 rounded-lg bg-background px-3 py-2 text-xs shadow-sm" onClick={openSettings}>
+      Cookie settings
     </button>
   );
+
   return (
-    <section aria-label="Advertising preferences" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-lg rounded-2xl border bg-background p-4 shadow-lg">
-      <p className="text-sm">Allow Meta advertising cookies to measure visits to our public pages? You can still order if you decline.</p>
-      <div className="mt-3 flex gap-3">
-        <Button variant="outline" onClick={() => setConsent("decline")}>Decline</Button>
-        <Button onClick={() => setConsent("allow")}>Allow advertising cookies</Button>
-      </div>
+    <section aria-label="Cookie preferences" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-lg rounded-2xl border bg-background p-4 shadow-lg">
+      {settingsOpen ? (
+        <div>
+          <h2 className="font-display text-lg font-bold">Cookie settings</h2>
+          {privacySignal ? <p className="mt-2 text-sm">Your browser's privacy signal applies, so optional tracking stays off.</p> : null}
+          <div className="mt-3 grid gap-3">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+              <div><p className="text-sm font-semibold">Necessary</p><p className="text-xs text-muted-foreground">Required for the site, sign-in and ordering.</p></div>
+              <span className="text-xs font-medium">Always on</span>
+            </div>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+              <Label htmlFor="analytics-consent">Analytics, provided by Lovable</Label>
+              <Switch id="analytics-consent" checked={analytics} disabled={privacySignal} onCheckedChange={(checked) => setAnalytics(checked)} />
+            </div>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+              <Label htmlFor="advertising-consent">Advertising, provided by Meta</Label>
+              <Switch id="advertising-consent" checked={advertising} disabled={privacySignal} onCheckedChange={(checked) => setAdvertising(checked)} />
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">Read how visits and advertising events are used in our <Link to="/privacy" className="underline">privacy policy</Link>.</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <Button variant="ghost" onClick={() => setSettingsOpen(false)}>Back</Button>
+            <Button disabled={privacySignal} onClick={() => persist({ analytics: analytics ? "granted" : "denied", advertising: advertising ? "granted" : "denied" }, "settings")}>Save choices</Button>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <p className="text-sm">We count visits without identifying you. If you accept, we also measure clicks and allow advertising cookies to measure checkout starts and completed online payments. You can still order if you decline. This helps us improve the site and measure our advertising.</p>
+          <p className="mt-2 text-xs text-muted-foreground">See our <Link to="/privacy" className="underline">privacy policy</Link>.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button variant="outline" onClick={() => persist({ analytics: "denied", advertising: "denied" }, "banner")}>Decline</Button>
+            <Button onClick={() => persist({ analytics: "granted", advertising: "granted" }, "banner")}>Accept all</Button>
+            <Button variant="ghost" onClick={openSettings}>Cookie settings</Button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
