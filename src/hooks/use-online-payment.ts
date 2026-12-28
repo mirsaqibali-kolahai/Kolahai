@@ -12,10 +12,10 @@ export function useOnlinePayment() {
   return useCallback(async (orderId: string): Promise<{ paid: boolean; error?: string }> => {
     try {
       const started = await start({ data: { orderId } });
-      if (!started.ok) return started.paid ? { paid: true } : { paid: false, error: started.error };
-      await openCheckout(started.checkout, (message) => toast.error(message));
+      if (!started.ok && !started.paid) return { paid: false, error: started.error };
+      if (started.ok) await openCheckout(started.checkout, (message) => toast.error(message));
       const outcome = await confirm({ data: { orderId } });
-      if (outcome.confirmation) await trackMetaPurchase(outcome.confirmation);
+      if (outcome.paid && outcome.confirmation) await trackMetaPurchase(outcome.confirmation);
       return { paid: outcome.paid };
     } catch {
       return { paid: false, error: "Online payment isn't available right now. You can pay the driver at your door." };

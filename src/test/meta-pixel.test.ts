@@ -6,6 +6,7 @@ import { saveChoices } from "@/lib/consent";
 describe("Meta pixel privacy boundaries", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     delete window.fbq;
     delete window._fbq;
     document.querySelectorAll("script[data-meta-pixel]").forEach((script) => script.remove());
@@ -45,6 +46,8 @@ describe("Meta pixel privacy boundaries", () => {
     const purchase = window.fbq?.queue.find((args) => args[0] === "track" && args[1] === "Purchase");
     expect(purchase).toEqual(["track", "Purchase", { value: 349, currency: "INR" }, { eventID: "purchase-private-order-id" }]);
     expect(JSON.stringify(purchase)).not.toContain("paidAt");
+    expect(await trackMetaPurchase({ orderId: "private-order-id", value: 349, currency: "INR", paidAt: "2026-12-27T12:00:00Z" })).toBe(false);
+    expect(window.fbq?.queue.filter((args) => args[0] === "track" && args[1] === "Purchase")).toHaveLength(1);
   });
   it("does not initialize Meta after advertising consent is declined", async () => {
     saveChoices({ advertising: "denied" });

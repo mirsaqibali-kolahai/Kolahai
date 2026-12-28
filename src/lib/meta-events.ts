@@ -95,6 +95,21 @@ export function metaPurchaseEventId(orderId: string): string {
 }
 
 /** Payment values come from the server's saved, Razorpay-verified order, never a browser-supplied total. */
+const sentPurchases = new Set<string>();
+const pendingPurchases = new Set<string>();
+
 export async function trackMetaPurchase(payment: VerifiedPayment): Promise<boolean> {
-  return trackEvent("Purchase", metaPurchaseEventId(payment.orderId), payment.value);
+  const eventId = metaPurchaseEventId(payment.orderId);
+  const storageKey = `kolahai.meta.${eventId}`;
+  try {
+    if (sentPurchases.has(eventId) || pendingPurchases.has(eventId) || sessionStorage.getItem(storageKey) === "sent") return false;
+  } catch { /* In-memory deduplication still works when storage is unavailable. */ }
+  pendingPurchases.add(eventId);
+  const sent = await trackEvent("Purchase", eventId, payment.value);
+  pendingPurchases.delete(eventId);
+  if (sent) {
+    sentPurchases.add(eventId);
+    try { sessionStorage.setItem(storageKey, "sent"); } catch { /* Optional browser storage. */ }
+  }
+  return sent;
 }

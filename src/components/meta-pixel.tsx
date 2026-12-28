@@ -105,7 +105,7 @@ export function MetaPixel() {
           <p className="mt-2 text-xs text-muted-foreground">See our <Link to="/privacy" className="underline">privacy policy</Link>.</p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <Button variant="outline" onClick={() => persist({ analytics: "denied", advertising: "denied" }, "banner")}>Decline</Button>
-            <Button onClick={() => persist({ analytics: "granted", advertising: "granted" }, "banner")}>Accept all</Button>
+            <Button variant="outline" onClick={() => persist({ analytics: "granted", advertising: "granted" }, "banner")}>Accept all</Button>
             <Button variant="ghost" onClick={openSettings}>Cookie settings</Button>
           </div>
         </div>

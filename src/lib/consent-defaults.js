@@ -1,4 +1,4 @@
-window.consentAskEverywhere = false;
+window.consentAskEverywhere = true;
 window.dataLayer = window.dataLayer || [];
 function gtag() {
   dataLayer.push(arguments);

@@ -52,7 +52,8 @@ function OrdersPage() {
     checked.current = true;
     const waiting = orders.filter((o) => o.razorpay_order_id && canPayOnline(o));
     if (waiting.length === 0) return;
-    void Promise.all(waiting.map((o) => checkPayment({ data: { orderId: o.id } }).catch(() => ({ paid: false })))).then((results) => {
+    void Promise.all(waiting.map((o) => checkPayment({ data: { orderId: o.id } }).catch(() => ({ paid: false, confirmation: undefined })))).then((results) => {
+      for (const result of results) if (result.confirmation) void trackMetaPurchase(result.confirmation);
       if (results.some((r) => r.paid)) void queryClient.invalidateQueries({ queryKey: ["orders"] });
     });
   }, [orders, checkPayment, queryClient]);
