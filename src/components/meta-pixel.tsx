@@ -7,7 +7,17 @@ import { canTrack, needsAnswer, onConsentChange, readChoice, saveChoices, type C
 import { canTrackMetaPage, initializePixel } from "@/lib/meta-events";
 
 const PURPOSES: Purpose[] = ["analytics", "advertising"];
-const NOTICE_VERSION = "2026-12-27-meta-v1";
+const NOTICE_VERSION = "2026-12-30-meta-v2";
+const OPEN_SETTINGS_EVENT = "kolahai:open-cookie-settings";
+
+/** Footer link that opens the cookie choices; the panel itself is rendered once by MetaPixel. */
+export function CookieSettingsLink({ className = "underline underline-offset-4" }: { className?: string }) {
+  return (
+    <button type="button" className={className} onClick={() => window.dispatchEvent(new Event(OPEN_SETTINGS_EVENT))}>
+      Cookie settings
+    </button>
+  );
+}
 
 /** Keep a local receipt of the notice and choices shown; permission itself is read only through consent.ts. */
 function recordNotice(choices: Partial<Record<Purpose, Choice>>, surface: "banner" | "settings") {
@@ -66,12 +76,12 @@ export function MetaPixel() {
     setSettingsOpen(true);
   }
 
-  const panelOpen = bannerNeeded || settingsOpen;
-  if (!panelOpen) return (
-    <button className="fixed bottom-2 left-2 z-50 rounded-lg bg-background px-3 py-2 text-xs shadow-sm" onClick={openSettings}>
-      Cookie settings
-    </button>
-  );
+  useEffect(() => {
+    window.addEventListener(OPEN_SETTINGS_EVENT, openSettings);
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, openSettings);
+  }, []);
+
+  if (!bannerNeeded && !settingsOpen) return null;
 
   return (
     <section aria-label="Cookie preferences" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-lg rounded-2xl border bg-background p-4 shadow-lg">

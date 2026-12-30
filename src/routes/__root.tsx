@@ -15,7 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { RECOVERY_EVENT, RECOVERY_FLAG } from "@/lib/auth-schema";
-import { MetaPixel } from "@/components/meta-pixel";
+import { CookieSettingsLink, MetaPixel } from "@/components/meta-pixel";
 import consentDefaults from "../lib/consent-defaults.js?raw";
 
 function NotFoundComponent() {
@@ -35,6 +35,7 @@ function NotFoundComponent() {
             Go home
           </Link>
         </div>
+        <p className="mt-6 text-xs text-muted-foreground"><CookieSettingsLink /></p>
       </div>
     </div>
   );

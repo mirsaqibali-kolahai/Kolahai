@@ -44,7 +44,8 @@ function PrivacyPage() {
           </section>
           <section className="rounded-3xl bg-card p-5 shadow-card">
             <h2 className="font-display text-lg font-bold">Your choices</h2>
-            <p className="mt-2">Use <strong>Cookie settings</strong> to accept, decline or withdraw analytics and advertising measurement separately. A withdrawal applies to new events straight away; it does not remove information already received by a provider. A browser Global Privacy Control signal keeps optional tracking off. Saved choices expire and can be changed at any time.</p>
+            <p className="mt-2">Visitors in the European Union and EEA, the United Kingdom, Switzerland and Canada, and visitors whose country we cannot determine, are asked before analytics click measurement or advertising measurement starts. Elsewhere, including India, this measurement is on unless you switch it off.</p>
+            <p className="mt-2">Use the <strong>Cookie settings</strong> link at the bottom of any page to accept, decline or withdraw analytics and advertising measurement separately. A withdrawal applies to new events straight away; it does not remove information already received by a provider. A browser Global Privacy Control signal keeps optional tracking off. Saved choices expire and can be changed at any time.</p>
             <p className="mt-2">Meta's own terms and privacy controls also apply to information it receives. You can ask Kolahai support about the business records held for your orders.</p>
           </section>
         </div>

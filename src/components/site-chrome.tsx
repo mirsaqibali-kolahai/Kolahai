@@ -1,3 +1,4 @@
+import { CookieSettingsLink } from "@/components/meta-pixel";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Facebook, Instagram, LogOut, Phone } from "lucide-react";
@@ -113,6 +114,7 @@ export function SiteFooter() {
       <div className="mx-auto flex w-full max-w-6xl items-center justify-center gap-4 border-t border-border/60 px-4 py-3 text-center text-xs text-muted-foreground sm:px-6">
         <span>Kolahai® is a registered trademark</span>
         <Link to="/privacy" className="underline underline-offset-4">Privacy</Link>
+        <CookieSettingsLink />
       </div>
     </footer>
   );

@@ -4,6 +4,7 @@ import { ClipboardList, Droplets, Home, LogOut, MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { BrandName, JarMark } from "@/components/brand";
+import { CookieSettingsLink } from "@/components/meta-pixel";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { ROLE_HOME } from "@/lib/roles";
@@ -84,7 +85,10 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
           </div>
         </div>
       </header>
-      <main className={`mx-auto w-full ${width} flex-1 px-4 pt-3 sm:px-6 ${customer ? "pb-28 md:pb-14" : "pb-10"}`}>{children}</main>
+      <main className={`mx-auto w-full ${width} flex-1 px-4 pt-3 sm:px-6 ${customer ? "pb-28 md:pb-14" : "pb-10"}`}>
+        {children}
+        <p className="mt-8 text-center text-xs text-muted-foreground"><CookieSettingsLink /></p>
+      </main>
       {customer ? (
         <nav
           aria-label="Main"
