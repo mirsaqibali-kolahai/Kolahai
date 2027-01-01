@@ -58,6 +58,17 @@ export function distributeRoutes(stops: readonly DeliveryStop[], vehicles: reado
 }
 export interface DayAvailability { date: string; /** Null when no daily limit applies. */ remaining: number | null }
 
+/** Keep the first three non-holiday choices, with closed dates visible alongside them. */
+export function bookingWindowDays(days: readonly DayAvailability[], closedDates: readonly string[]): (DayAvailability & { holiday: boolean })[] {
+  const closed = new Set(closedDates);
+  const choices = days.filter((day) => !closed.has(day.date)).slice(0, 3);
+  const lastDate = choices[choices.length - 1]?.date;
+  return [
+    ...choices.map((day) => ({ ...day, holiday: false })),
+    ...[...closed].filter((date) => !lastDate || date <= lastDate).map((date) => ({ date, remaining: 0, holiday: true })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export function dayHasRoom(day: DayAvailability, quantity: number): boolean {
   return day.remaining === null || day.remaining >= quantity;
 }

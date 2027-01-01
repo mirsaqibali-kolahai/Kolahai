@@ -45,7 +45,7 @@ describe("saved factory-start route planning", () => {
     expect(distributeRoutes(stops.slice(0, 1), [{ id: "a", capacity: 10 }], [[null, null], [null, null]]).unassigned[0]?.id).toBe("1");
   });
 });
-import { dayHasRoom, firstDayWithRoom, fullyBookedMessage } from "@/lib/delivery-planner";
+import { bookingWindowDays, dayHasRoom, firstDayWithRoom, fullyBookedMessage } from "@/lib/delivery-planner";
 import { exportFileName, exportRow, EXPORT_HEADERS } from "@/lib/order-export";
 
 describe("delivery day capacity", () => {
@@ -59,6 +59,34 @@ describe("delivery day capacity", () => {
   });
   it("shows the owner's fully booked notice", () => {
     expect(fullyBookedMessage("2026-12-15", "2026-12-16", "2026-12-17")).toBe("Tomorrow's delivery slots are fully booked. Delivery is available the day after tomorrow. Would you like to proceed?");
+  });
+});
+
+describe("holiday dates in the booking window", () => {
+  it("shows 3 January as unavailable without removing the next open dates", () => {
+    const dates = bookingWindowDays([
+      { date: "2027-01-02", remaining: 20 },
+      { date: "2027-01-04", remaining: 20 },
+      { date: "2027-01-05", remaining: 20 },
+      { date: "2027-01-06", remaining: 20 },
+    ], ["2027-01-03"]);
+    expect(dates.map((d) => d.date)).toEqual(["2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05"]);
+    const holiday = dates.find((d) => d.date === "2027-01-03");
+    expect(holiday).toEqual({ date: "2027-01-03", remaining: 0, holiday: true });
+    expect(holiday && dayHasRoom(holiday, 1)).toBe(false);
+  });
+  it("keeps leading and consecutive holidays visible even with a stale availability result", () => {
+    const dates = bookingWindowDays([
+      { date: "2027-01-03", remaining: null },
+      { date: "2027-01-05", remaining: 10 },
+    ], ["2027-01-03", "2027-01-04", "2027-01-04"]);
+    expect(dates.map((d) => [d.date, d.holiday])).toEqual([["2027-01-03", true], ["2027-01-04", true], ["2027-01-05", false]]);
+    expect(firstDayWithRoom(dates, 1)?.date).toBe("2027-01-05");
+  });
+  it("shows closed dates when no open dates are returned", () => {
+    const dates = bookingWindowDays([], ["2027-01-03"]);
+    expect(dates).toEqual([{ date: "2027-01-03", remaining: 0, holiday: true }]);
+    expect(firstDayWithRoom(dates, 1)).toBeNull();
   });
 });
 

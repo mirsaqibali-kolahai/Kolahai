@@ -31,7 +31,7 @@ import { myOrdersQuery } from "@/lib/order-queries";
 import { deliveryAvailabilityAtQuery, checkoutSettingsQuery, zoneMapQuery } from "@/lib/delivery-queries";
 import { isDeliverable } from "@/lib/zones";
 import { closedDeliveryDaysQuery } from "@/lib/holiday-queries";
-import { dayHasRoom, firstDayWithRoom, formatLongDeliveryDate, fullyBookedMessage, localDeliveryDate } from "@/lib/delivery-planner";
+import { bookingWindowDays, dayHasRoom, firstDayWithRoom, formatLongDeliveryDate, fullyBookedMessage, localDeliveryDate } from "@/lib/delivery-planner";
 import type { OrderInput } from "@/lib/order-schema";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
@@ -181,8 +181,9 @@ function OrderPage() {
   // Remaining places per day in the zone of the delivery pin, refreshed as other customers book.
   const { data: zoneDays } = useQuery({ ...deliveryAvailabilityAtQuery(place ? { lat: place.lat, lng: place.lng } : null), placeholderData: keepPreviousData, refetchInterval: 20_000, refetchOnWindowFocus: true });
   const { data: closedDays = [] } = useQuery(closedDeliveryDaysQuery);
-  // Hide a closed date immediately, even if the availability read is still refreshing.
+  // Closed dates stay out of booking calculations but remain visible in the date cards.
   const days = served ? (zoneDays ?? []).filter((day) => !closedDays.includes(day.date)) : [];
+  const visibleDays = served ? bookingWindowDays(days, closedDays) : [];
 
   function applyAddress(a: (typeof addresses)[number]) {
     setAddressId(a.id);
@@ -501,9 +502,9 @@ function OrderPage() {
       <fieldset>
         <legend className="sr-only">Delivery day</legend>
         <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Delivery day">
-          {days.slice(0, 3).map((d) => {
-            const room = dayHasRoom(d, quantity);
-            const active = selectedDay?.date === d.date;
+          {visibleDays.map((d) => {
+            const room = !d.holiday && dayHasRoom(d, quantity);
+            const active = !d.holiday && selectedDay?.date === d.date;
             return (
               <button
                 key={d.date}
@@ -516,7 +517,7 @@ function OrderPage() {
               >
                 <span className="block pr-5 font-bold">{formatLongDeliveryDate(d.date).replace(/ \d{4}$/, "")}</span>
                 <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${room ? "bg-success-soft text-success" : "bg-danger-soft text-destructive"}`}>
-                  {d.remaining === 0 ? "Fully booked" : !room ? `Only ${d.remaining} jars left` : d.remaining !== null && d.remaining <= 20 ? `${d.remaining} jars left` : "Available"}
+                  {d.holiday ? "The day slot is booked" : d.remaining === 0 ? "Fully booked" : !room ? `Only ${d.remaining} jars left` : d.remaining !== null && d.remaining <= 20 ? `${d.remaining} jars left` : "Available"}
                 </span>
                 {active ? tick : null}
               </button>
@@ -528,7 +529,7 @@ function OrderPage() {
           <span>{!place ? "Confirm your delivery location to see available dates." : !served ? "Delivery isn't available for your saved address right now." : !zoneDays ? "Checking available delivery dates…" : selectedDay ? `Delivery on ${formatLongDeliveryDate(selectedDay.date)}` : nextDay && days[0] ? fullyBookedMessage(localDeliveryDate(), days[0].date, nextDay.date).replace(" Would you like to proceed?", "") : "All delivery days this week are fully booked."}</span>
         </p>
         {closedDays.length > 0 ? <p className="mt-2 rounded-xl bg-secondary p-3 text-sm text-primary">Closed for delivery: {closedDays.map(formatLongDeliveryDate).join(" · ")}. Choose one of the open dates above.</p> : null}
-        <p className="mt-1 text-xs text-muted-foreground">Daily cutoff {deliverySettings.cutoff_time.slice(0, 5)} · Srinagar time. Holidays are skipped. You confirm the date before the order is placed.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Daily cutoff {deliverySettings.cutoff_time.slice(0, 5)} · Srinagar time. Holiday dates are shown but cannot be booked. You confirm the date before the order is placed.</p>
       </fieldset>
       </Section>
 
