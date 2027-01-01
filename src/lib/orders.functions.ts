@@ -54,7 +54,7 @@ export const placeOrder = createServerFn({ method: "POST" })
         // The scheduling trigger checks the pin's delivery zone, the cutoff and that zone's remaining capacity under a lock.
         ...(data.deliveryDate ? { delivery_date: data.deliveryDate } : {}),
       })
-      .select("id,order_number,delivery_date")
+      .select("id,order_number,delivery_date,quantity,total_paise")
       .single();
     if (error?.message.includes("DELIVERY_ZONE_UNAVAILABLE")) return { ok: false, reason: "zone", error: "Sorry, we don't deliver to this location right now. Please choose another delivery location." };
     if (error?.message.includes("DELIVERY_DATE_FULL")) return { ok: false, reason: "full", error: "That delivery day has just been fully booked." };
@@ -85,5 +85,7 @@ export const placeOrder = createServerFn({ method: "POST" })
       const { error: profileUpdateError } = await context.supabase.from("profiles").update({ address: data.address, landmark: data.landmark }).eq("user_id", context.userId);
       if (profileUpdateError) console.error("Updating the profile address failed", profileUpdateError);
     }
+    const { notifyBookedOrder } = await import("./order-notifications.server");
+    await notifyBookedOrder(row);
     return { ok: true, orderId: row.id, orderNumber: row.order_number, deliveryDate: row.delivery_date };
   });

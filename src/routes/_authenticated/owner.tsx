@@ -11,9 +11,10 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { allOrdersQuery, driversQuery } from "@/lib/order-queries";
 import { requireArea } from "@/lib/role-guard";
-import { CycleDetail, CycleHeader, CycleHistory, LiveOperations, useOrdersLive } from "@/components/cycle-dashboard";
+import { CycleDetail, CycleHeader, CycleHistory, LiveOperations } from "@/components/cycle-dashboard";
 import { cycleClockQuery, cycleOrdersQuery, cycleSummariesQuery } from "@/lib/cycle-queries";
 import { UNDATED_CYCLE, cycleFromParam } from "@/lib/delivery-cycles";
+import { OrderAlerts } from "@/components/order-alerts";
 import { DeliverySetup } from "@/components/delivery-setup";
 import { DeliveryHolidays } from "@/components/delivery-holidays";
 import { deliveryHolidaysQuery } from "@/lib/holiday-queries";
@@ -92,7 +93,6 @@ function OwnerDashboard() {
   const authorize = useServerFn(authorizeDriver);
   const search = Route.useSearch();
   const { data: clock } = useSuspenseQuery(cycleClockQuery);
-  useOrdersLive();
   // A chosen cycle that turns out to be the current one is simply the live view.
   const chosen = search.cycle && search.cycle !== clock.activeDate ? search.cycle : undefined;
   const view = chosen ? "history" : search.view ?? "live";
@@ -132,6 +132,7 @@ function OwnerDashboard() {
         <Button variant="outline" size="icon" aria-label="Refresh dashboard" onClick={() => void refresh()}><RefreshCw /></Button>
       </div>
       <p className="mt-1 text-sm text-muted-foreground">One delivery cycle at a time · Srinagar</p>
+      <OrderAlerts />
       <CycleHeader />
       <CriticalAlerts />
       <div className="mt-6 flex flex-wrap gap-2 border-b border-border pb-3" role="tablist" aria-label="Admin sections">

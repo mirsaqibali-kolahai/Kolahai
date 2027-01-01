@@ -31,7 +31,7 @@ function cycleTitle(date: string | null): string {
 }
 
 /** Refreshes every order view when any order is created or changes, without a page reload. */
-export function useOrdersLive() {
+export function useOrdersLive(onBooked?: (row: Record<string, unknown>) => void) {
   const queryClient = useQueryClient();
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -43,7 +43,7 @@ export function useOrdersLive() {
     };
     const channel = supabase
       .channel(`admin-orders-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders" }, ring)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders" }, (payload) => { onBooked?.(payload.new); ring(); })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders" }, ring)
       .subscribe((status) => {
         // Changes missed while disconnected are not replayed, so refresh after a reconnect.
@@ -58,7 +58,7 @@ export function useOrdersLive() {
       clearInterval(poll);
       void supabase.removeChannel(channel);
     };
-  }, [queryClient]);
+  }, [queryClient, onBooked]);
 }
 
 /** Milliseconds until the active cycle closes, on the database clock; asks for the next cycle the moment it reaches zero. */
