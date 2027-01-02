@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { APPROVAL_EMAIL_SUPPRESSED } from "./business-approval-email";
 
 export type ApprovalStatus = "pending_approval" | "approved" | "rejected";
 
@@ -12,7 +13,7 @@ export interface BusinessRegistration {
 
 /** Whether a decision email still needs the admin's attention. */
 export function emailNeedsRetry(r: Pick<BusinessRegistration, "notice">): boolean {
-  return r.notice !== null && r.notice.status !== "sent";
+  return r.notice !== null && r.notice.status !== "sent" && r.notice.error !== APPROVAL_EMAIL_SUPPRESSED;
 }
 
 /** Every business registration with its approval status, for the admin (the database refuses everyone else). Waiting ones come first. */

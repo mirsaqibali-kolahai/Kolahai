@@ -4,6 +4,7 @@ import { orderInputSchema } from "@/lib/order-schema";
 import { customerProfileSchema } from "@/lib/profile-schema";
 import { WALLET_MAX_TOPUP_PAISE, WALLET_MIN_TOPUP_PAISE, walletTopupSchema } from "@/lib/wallet";
 import { emailNeedsRetry } from "@/lib/business-approval-queries";
+import { APPROVAL_EMAIL_SUPPRESSED } from "@/lib/business-approval-email";
 
 // The owner's business prices (2 Jan 2027), as stored in the database.
 const TIERS: BusinessPriceTier[] = [
@@ -105,5 +106,6 @@ describe("decision email tracking", () => {
     expect(emailNeedsRetry({ notice: { id: "n", status: "pending", attempts: 0, error: "" } })).toBe(true);
     expect(emailNeedsRetry({ notice: { id: "n", status: "sent", attempts: 2, error: "" } })).toBe(false);
     expect(emailNeedsRetry({ notice: null })).toBe(false);
+    expect(emailNeedsRetry({ notice: { id: "n", status: "failed", attempts: 1, error: APPROVAL_EMAIL_SUPPRESSED } })).toBe(false);
   });
 });
