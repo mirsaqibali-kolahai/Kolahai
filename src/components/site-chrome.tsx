@@ -39,7 +39,13 @@ export function SiteHeader({ phone }: { phone: string }) {
           <BrandName />
         </Link>
 
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <div className="flex max-w-44 shrink-0 flex-wrap items-center justify-end gap-1 sm:max-w-none sm:gap-2">
+          <Button asChild variant="secondary" className="h-9 rounded-full px-3 text-primary sm:px-4">
+            <Link to="/auth" aria-label="Business ordering">
+              <span className="hidden sm:inline">Business ordering</span>
+              <span className="sm:hidden">Business</span>
+            </Link>
+          </Button>
           {phone ? (
             <Button asChild variant="secondary" size="icon" className="size-9 rounded-full text-primary">
               <a href={`tel:${phone}`} aria-label={`Call customer support at ${phone}`}>
