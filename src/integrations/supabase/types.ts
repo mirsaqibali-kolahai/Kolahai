@@ -69,6 +69,167 @@ export type Database = {
         }
         Relationships: []
       }
+      business_approval_audit: {
+        Row: {
+          decided_at: string
+          decided_by: string
+          id: string
+          new_status: string
+          previous_status: string | null
+          reason: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          decided_at?: string
+          decided_by: string
+          id?: string
+          new_status: string
+          previous_status?: string | null
+          reason?: string
+          user_id: string
+        }
+        Update: {
+          decided_at?: string
+          decided_by?: string
+          id?: string
+          new_status?: string
+          previous_status?: string | null
+          reason?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_approval_audit_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      business_approval_notifications: {
+        Row: {
+          attempt_count: number
+          audit_id: string
+          created_at: string
+          decision: string
+          id: string
+          last_attempt_at: string | null
+          last_error: string
+          reason: string
+          recipient_email: string
+          sent_at: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_count?: number
+          audit_id: string
+          created_at?: string
+          decision: string
+          id?: string
+          last_attempt_at?: string | null
+          last_error?: string
+          reason?: string
+          recipient_email: string
+          sent_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          attempt_count?: number
+          audit_id?: string
+          created_at?: string
+          decision?: string
+          id?: string
+          last_attempt_at?: string | null
+          last_error?: string
+          reason?: string
+          recipient_email?: string
+          sent_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_approval_notifications_audit_id_fkey"
+            columns: ["audit_id"]
+            isOneToOne: true
+            referencedRelation: "business_approval_audit"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_approval_notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      business_pricing_tiers: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          max_jars: number | null
+          min_jars: number
+          unit_price_paise: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          max_jars?: number | null
+          min_jars: number
+          unit_price_paise: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          max_jars?: number | null
+          min_jars?: number
+          unit_price_paise?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      business_wallets: {
+        Row: {
+          balance_paise: number
+          created_at: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          balance_paise?: number
+          created_at?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          balance_paise?: number
+          created_at?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_wallets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       delivery_batches: {
         Row: {
           completed_at: string | null
@@ -287,10 +448,13 @@ export type Database = {
         Row: {
           address: string
           address_components: Json | null
+          cancellation_reason: string
+          cancelled_by: string | null
           city: string
           created_at: string
           customer_id: string
           customer_name: string
+          customer_type: string | null
           delivered_at: string | null
           delivery_date: string | null
           delivery_instructions: string
@@ -314,6 +478,7 @@ export type Database = {
           quantity: number
           razorpay_order_id: string | null
           razorpay_payment_id: string | null
+          refund_claimed_at: string | null
           refunded_at: string | null
           route_id: string | null
           rzp_order_id: string | null
@@ -321,16 +486,20 @@ export type Database = {
           stop_sequence: number | null
           total_paise: number
           unit_price_paise: number
+          updated_at: string
           zone_id: string | null
         }
         ComputedFields: never
         Insert: {
           address: string
           address_components?: Json | null
+          cancellation_reason?: string
+          cancelled_by?: string | null
           city?: string
           created_at?: string
           customer_id: string
           customer_name: string
+          customer_type?: string | null
           delivered_at?: string | null
           delivery_date?: string | null
           delivery_instructions?: string
@@ -354,6 +523,7 @@ export type Database = {
           quantity: number
           razorpay_order_id?: string | null
           razorpay_payment_id?: string | null
+          refund_claimed_at?: string | null
           refunded_at?: string | null
           route_id?: string | null
           rzp_order_id?: string | null
@@ -361,15 +531,19 @@ export type Database = {
           stop_sequence?: number | null
           total_paise: number
           unit_price_paise: number
+          updated_at?: string
           zone_id?: string | null
         }
         Update: {
           address?: string
           address_components?: Json | null
+          cancellation_reason?: string
+          cancelled_by?: string | null
           city?: string
           created_at?: string
           customer_id?: string
           customer_name?: string
+          customer_type?: string | null
           delivered_at?: string | null
           delivery_date?: string | null
           delivery_instructions?: string
@@ -393,6 +567,7 @@ export type Database = {
           quantity?: number
           razorpay_order_id?: string | null
           razorpay_payment_id?: string | null
+          refund_claimed_at?: string | null
           refunded_at?: string | null
           route_id?: string | null
           rzp_order_id?: string | null
@@ -400,6 +575,7 @@ export type Database = {
           stop_sequence?: number | null
           total_paise?: number
           unit_price_paise?: number
+          updated_at?: string
           zone_id?: string | null
         }
         Relationships: [
@@ -422,6 +598,10 @@ export type Database = {
       profiles: {
         Row: {
           address: string
+          business_approval_reason: string
+          business_approval_status: string | null
+          business_approved_at: string | null
+          business_approved_by: string | null
           business_name: string
           contact_name: string
           created_at: string
@@ -429,7 +609,9 @@ export type Database = {
           customer_number: string
           customer_type: string | null
           email: string
+          gst_number: string
           landmark: string
+          monthly_consumption: number | null
           phone: string
           updated_at: string
           user_id: string
@@ -437,6 +619,10 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address?: string
+          business_approval_reason?: string
+          business_approval_status?: string | null
+          business_approved_at?: string | null
+          business_approved_by?: string | null
           business_name?: string
           contact_name?: string
           created_at?: string
@@ -444,13 +630,19 @@ export type Database = {
           customer_number?: string
           customer_type?: string | null
           email?: string
+          gst_number?: string
           landmark?: string
+          monthly_consumption?: number | null
           phone?: string
           updated_at?: string
           user_id: string
         }
         Update: {
           address?: string
+          business_approval_reason?: string
+          business_approval_status?: string | null
+          business_approved_at?: string | null
+          business_approved_by?: string | null
           business_name?: string
           contact_name?: string
           created_at?: string
@@ -458,7 +650,9 @@ export type Database = {
           customer_number?: string
           customer_type?: string | null
           email?: string
+          gst_number?: string
           landmark?: string
+          monthly_consumption?: number | null
           phone?: string
           updated_at?: string
           user_id?: string
@@ -483,6 +677,128 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      wallet_topups: {
+        Row: {
+          amount_paise: number
+          created_at: string
+          currency: string
+          id: string
+          paid_at: string | null
+          razorpay_order_id: string
+          razorpay_payment_id: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_paise: number
+          created_at?: string
+          currency?: string
+          id?: string
+          paid_at?: string | null
+          razorpay_order_id: string
+          razorpay_payment_id?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          amount_paise?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          paid_at?: string | null
+          razorpay_order_id?: string
+          razorpay_payment_id?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallet_topups_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      wallet_transactions: {
+        Row: {
+          amount_paise: number
+          closing_balance_paise: number
+          created_at: string
+          created_by: string | null
+          direction: string
+          entry_no: number
+          id: string
+          idempotency_key: string
+          note: string
+          opening_balance_paise: number
+          order_id: string | null
+          razorpay_payment_id: string | null
+          topup_id: string | null
+          tx_type: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_paise: number
+          closing_balance_paise: number
+          created_at?: string
+          created_by?: string | null
+          direction: string
+          entry_no?: never
+          id?: string
+          idempotency_key: string
+          note?: string
+          opening_balance_paise: number
+          order_id?: string | null
+          razorpay_payment_id?: string | null
+          topup_id?: string | null
+          tx_type: string
+          user_id: string
+        }
+        Update: {
+          amount_paise?: number
+          closing_balance_paise?: number
+          created_at?: string
+          created_by?: string | null
+          direction?: string
+          entry_no?: never
+          id?: string
+          idempotency_key?: string
+          note?: string
+          opening_balance_paise?: number
+          order_id?: string | null
+          razorpay_payment_id?: string | null
+          topup_id?: string | null
+          tx_type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallet_transactions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_transactions_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_topups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_transactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "business_wallets"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       water_quality_reports: {
         Row: {
@@ -528,7 +844,21 @@ export type Database = {
         Returns: number
       }
       add_driver: { Args: { _email: string }; Returns: undefined }
+      admin_adjust_wallet: {
+        Args: {
+          _amount_paise: number
+          _direction: string
+          _idempotency_key: string
+          _note: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       admin_cancel_order: { Args: { _id: string }; Returns: boolean }
+      admin_cancel_order_with_reason: {
+        Args: { _id: string; _reason: string }
+        Returns: boolean
+      }
       admin_payment_overview: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -542,6 +872,10 @@ export type Database = {
           refunded_orders: number
           refunded_paise: number
         }[]
+      }
+      approval_caller_admin_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       assign_order: {
         Args: { _driver?: string; _id: string }
@@ -557,8 +891,51 @@ export type Database = {
       }
       auto_assign_order: { Args: { _id: string }; Returns: string }
       begin_delivery_batch: { Args: { _date: string }; Returns: string }
+      business_unit_price_paise: {
+        Args: { _quantity: number }
+        Returns: number
+      }
       cancel_order: { Args: { _id: string }; Returns: boolean }
       claim_roles: { Args: Record<PropertyKey, never>; Returns: undefined }
+      confirm_wallet_topup_atomic: {
+        Args: {
+          _amount_paise: number
+          _razorpay_order_id: string
+          _razorpay_payment_id: string
+          _topup_id: string
+        }
+        Returns: Json
+      }
+      credit_wallet_atomic: {
+        Args: {
+          _amount_paise: number
+          _created_by?: string
+          _idempotency_key: string
+          _note?: string
+          _order_id?: string
+          _razorpay_payment_id?: string
+          _topup_id?: string
+          _tx_type: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      debit_wallet_atomic: {
+        Args: {
+          _amount_paise: number
+          _created_by?: string
+          _idempotency_key: string
+          _note?: string
+          _order_id?: string
+          _tx_type: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      decide_business_approval: {
+        Args: { _decision: string; _reason?: string; _user_id: string }
+        Returns: Json
+      }
       delete_delivery_zone: { Args: { _id: string }; Returns: undefined }
       delivery_active_zone_rows: {
         Args: Record<PropertyKey, never>
@@ -579,6 +956,13 @@ export type Database = {
         }[]
       }
       delivery_availability_at: {
+        Args: { _lat: number; _lng: number }
+        Returns: {
+          delivery_date: string
+          remaining_jars: number
+        }[]
+      }
+      delivery_availability_window: {
         Args: { _lat: number; _lng: number }
         Returns: {
           delivery_date: string
@@ -669,6 +1053,31 @@ export type Database = {
         }
         Returns: boolean
       }
+      list_business_approvals: {
+        Args: { _status?: string }
+        Returns: {
+          address: string
+          approval_reason: string
+          approval_status: string
+          business_name: string
+          contact_name: string
+          customer_number: string
+          decided_at: string
+          decided_by: string
+          email: string
+          gst_number: string
+          monthly_consumption: number
+          notification_attempts: number
+          notification_decision: string
+          notification_error: string
+          notification_id: string
+          notification_last_attempt_at: string
+          notification_status: string
+          phone: string
+          registered_at: string
+          user_id: string
+        }[]
+      }
       list_drivers: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -692,11 +1101,24 @@ export type Database = {
         Args: { _delivery_date: string }
         Returns: boolean
       }
+      place_wallet_order: { Args: { _order: Json }; Returns: Json }
       point_in_boundary: {
         Args: { _boundary: Json; _lat: number; _lng: number }
         Returns: boolean
       }
       publish_water_quality_report: { Args: { _id: string }; Returns: boolean }
+      record_business_approval_email_result: {
+        Args: { _error?: string; _notification_id: string; _status: string }
+        Returns: string
+      }
+      register_wallet_topup: {
+        Args: {
+          _amount_paise: number
+          _razorpay_order_id: string
+          _user_id: string
+        }
+        Returns: string
+      }
       remove_delivery_holiday: { Args: { _date: string }; Returns: boolean }
       remove_driver: { Args: { _email: string }; Returns: undefined }
       save_business_settings: {
@@ -739,6 +1161,31 @@ export type Database = {
       }
       take_orders: { Args: { _ids?: string[] }; Returns: number }
       valid_zone_boundary: { Args: { _b: Json }; Returns: boolean }
+      wallet_post_entry: {
+        Args: {
+          _amount_paise: number
+          _created_by: string
+          _direction: string
+          _idempotency_key: string
+          _note: string
+          _order_id: string
+          _razorpay_payment_id: string
+          _topup_id: string
+          _tx_type: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      wallet_reconciliation_check: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          balance_paise: number
+          entries: number
+          last_closing_paise: number
+          ledger_net_paise: number
+          user_id: string
+        }[]
+      }
     }
     Enums: {
       app_role: "admin" | "driver"

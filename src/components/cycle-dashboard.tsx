@@ -6,6 +6,9 @@ import { toast } from "sonner";
 import { OrderCard, type Order } from "@/components/order-card";
 import { OrderExport } from "@/components/order-export";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { cycleClockQuery, cycleOrdersQuery, cycleSummariesQuery } from "@/lib/cycle-queries";
 import { customerNumbersQuery } from "@/lib/profile-queries";
@@ -286,22 +289,32 @@ function AdminOrder({ order, customerNumber, drivers, refresh, readOnly }: { ord
     },
     onError: () => toast.error("The refund could not be sent. Please try again."),
   });
+  // After the night-before cutoff a cancellation needs a written reason; it is saved with the order.
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const [reason, setReason] = useState("");
   const action = useMutation({
-    mutationFn: async (kind: "assign" | "cancel" | "deliver") => {
+    mutationFn: async (kind: "assign" | "cancel" | "cancel-with-reason" | "deliver") => {
       const result = kind === "assign"
         ? await supabase.rpc("assign_order", driver ? { _id: order.id, _driver: driver } : { _id: order.id })
         : kind === "cancel" ? await supabase.rpc("admin_cancel_order", { _id: order.id })
+        : kind === "cancel-with-reason" ? await supabase.rpc("admin_cancel_order_with_reason", { _id: order.id, _reason: reason.trim() })
         : await supabase.rpc("mark_delivered", { _id: order.id });
+      if (result.error?.message.includes("ADMIN_CANCEL_REASON_REQUIRED")) { setReasonOpen(true); return "reason" as const; }
+      if (result.error?.message.includes("WALLET_REFUND_CUTOFF_PASSED")) throw new Error("WALLET_CUTOFF");
       if (result.error) throw result.error;
       if (!result.data) throw new Error("Order already changed");
+      if (kind === "cancel-with-reason") { setReasonOpen(false); setReason(""); kind = "cancel"; }
       // A cancelled order that was paid online gets its money back straight away.
       if (kind === "cancel" && order.payment_status === "paid") {
         const sent = await sendRefund({ data: { orderId: order.id } }).catch(() => ({ refunded: false }));
         if (!sent.refunded) toast.error("Order cancelled, but the refund could not be sent. Use Send refund on this order.");
       }
+      return "done" as const;
     },
-    onSuccess: async () => { await refresh(); toast.success("Order updated."); },
-    onError: () => toast.error("Couldn't update the order. Refresh and try again."),
+    onSuccess: async (outcome) => { if (outcome === "reason") return; await refresh(); toast.success("Order updated."); },
+    onError: (e) => toast.error(e instanceof Error && e.message === "WALLET_CUTOFF"
+      ? "This order was paid from the wallet and the cancellation time has passed, so it can no longer be cancelled."
+      : "Couldn't update the order. Refresh and try again."),
   });
   const open = !readOnly && (order.status === "placed" || order.status === "out_for_delivery");
   return <OrderCard order={order} showCustomer>
@@ -315,6 +328,19 @@ function AdminOrder({ order, customerNumber, drivers, refresh, readOnly }: { ord
       <Button size="sm" disabled={action.isPending} onClick={() => action.mutate("assign")}>Assign driver</Button></> : <p className="w-full text-xs text-muted-foreground">{order.route_id ? `Saved route · Stop ${order.stop_sequence}` : "Queued for daily route preparation"}</p>}
       <Button size="sm" variant="outline" disabled={action.isPending} onClick={() => action.mutate("cancel")}>Cancel order</Button>
       {order.status === "out_for_delivery" ? <Button size="sm" variant="secondary" disabled={action.isPending} onClick={() => action.mutate("deliver")}>{order.payment_status === "paid" ? "Delivered" : "Delivered & paid"}</Button> : null}
+      <AlertDialog open={reasonOpen} onOpenChange={(value) => { if (!action.isPending) setReasonOpen(value); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reason for cancelling {order.order_number}</AlertDialogTitle>
+            <AlertDialogDescription>The cancellation time for this delivery day has passed. Write why you are cancelling; the reason is saved with the order.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <div><Label htmlFor={`cancel-reason-${order.id}`}>Reason</Label><Input id={`cancel-reason-${order.id}`} className="mt-1.5 h-11" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: vehicle breakdown" /></div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={action.isPending}>Keep the order</AlertDialogCancel>
+            <Button disabled={action.isPending || reason.trim().length < 3} onClick={() => action.mutate("cancel-with-reason")}>{action.isPending ? "Cancelling…" : "Cancel order"}</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </> : null}
   </OrderCard>;
 }

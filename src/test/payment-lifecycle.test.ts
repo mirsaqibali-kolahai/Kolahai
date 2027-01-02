@@ -6,25 +6,39 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 type OrderRow = {
   id: string; order_number: string; customer_name: string; phone: string; total_paise: number; status: string;
   payment_status: string; payment_method: string; razorpay_order_id: string | null; razorpay_payment_id: string | null;
-  paid_at: string | null; refunded_at: string | null;
+  paid_at: string | null; refunded_at: string | null; refund_claimed_at?: string | null;
 };
 type RzpOrder = { id: string; amount: number; amount_paid: number; currency: string; status: "created" | "attempted" | "paid" };
-type RzpPayment = { id: string; amount: number; status: string };
+type RzpPayment = { id: string; amount: number; status: string; currency: string };
 
 const db = vi.hoisted(() => ({ orders: [] as OrderRow[], paidWrites: 0, failNextWrite: false }));
 
 vi.mock("@/integrations/supabase/client.server", () => {
   class Query implements PromiseLike<{ data: OrderRow[]; error: { message: string } | null }> {
     private filters: [keyof OrderRow, unknown][] = [];
+    private anyOf: ((row: OrderRow) => boolean)[][] = [];
     constructor(private patch: Partial<OrderRow> | null) {}
     select() { return this; }
     eq(key: keyof OrderRow, value: unknown) { this.filters.push([key, value]); return this; }
-    private rows() { return db.orders.filter((row) => this.filters.every(([k, v]) => row[k] === v)); }
+    /** The two conditions the refund claim uses: "column.is.null" and "column.lt.value". */
+    or(expression: string) {
+      this.anyOf.push(expression.split(",").map((part) => {
+        const [column = "", operator = "", ...rest] = part.split(".");
+        const value = rest.join(".");
+        return (row: OrderRow) => {
+          const current = row[column as keyof OrderRow] ?? null;
+          return operator === "is" ? current === null : operator === "lt" ? current !== null && String(current) < value : false;
+        };
+      }));
+      return this;
+    }
+    private rows() { return db.orders.filter((row) => this.filters.every(([k, v]) => row[k] === v) && this.anyOf.every((group) => group.some((test) => test(row)))); }
     async maybeSingle() { return { data: this.rows()[0] ?? null, error: null }; }
     then<A, B>(resolve: (v: { data: OrderRow[]; error: { message: string } | null }) => A | PromiseLike<A>, reject?: (e: unknown) => B | PromiseLike<B>): PromiseLike<A | B> {
       return Promise.resolve().then(() => {
         if (!this.patch) return { data: this.rows(), error: null };
-        if (db.failNextWrite) { db.failNextWrite = false; return { data: [], error: { message: "database unavailable" } }; }
+        // "Saving the result failed": the write that records a payment or refund, not the short refund claim before it.
+        if (db.failNextWrite && this.patch.payment_status !== undefined) { db.failNextWrite = false; return { data: [], error: { message: "database unavailable" } }; }
         const changed = this.rows();
         for (const row of changed) {
           Object.assign(row, this.patch);
@@ -70,11 +84,11 @@ async function fakeRazorpay(input: RequestInfo | URL, init?: RequestInit): Promi
 }
 
 /** What Razorpay holds after the customer acts in the payment sheet. */
-function customerPays(rzpOrderId: string, outcome: "captured" | "failed" | "authorized", amount?: number) {
+function customerPays(rzpOrderId: string, outcome: "captured" | "failed" | "authorized", amount?: number, currency = "INR") {
   const order = rzp.orders.get(rzpOrderId);
   if (!order) throw new Error("no such Razorpay order");
   const paid = amount ?? order.amount;
-  rzp.payments.get(rzpOrderId)?.push({ id: `pay_T${++rzp.seq}`, amount: paid, status: outcome });
+  rzp.payments.get(rzpOrderId)?.push({ id: `pay_T${++rzp.seq}`, amount: paid, status: outcome, currency });
   order.status = outcome === "captured" && paid === order.amount ? "paid" : "attempted";
   if (outcome === "captured") order.amount_paid = paid;
 }
@@ -282,5 +296,59 @@ describe("online payment lifecycle", () => {
     const { refundOrderPayment } = await import("@/lib/razorpay.server");
     expect(await refundOrderPayment(order.id)).toBe("nothing_due");
     expect(rzp.calls.length).toBe(0);
+  });
+});
+
+describe("payment hardening (Stage 1)", () => {
+  it("money captured in another currency is never recorded as paid", async () => {
+    const order = newOrder(19800);
+    const checkout = await open(order);
+    customerPays(checkout.rzpOrderId, "captured", undefined, "USD");
+    const { confirmOrderPayment } = await import("@/lib/razorpay.server");
+    expect(await confirmOrderPayment(order.id)).toBe("pending");
+    expect(order).toMatchObject({ payment_status: "unpaid", razorpay_payment_id: null });
+    expect(db.paidWrites).toBe(0);
+  });
+
+  it("a Razorpay order in another currency is never recorded as paid", async () => {
+    const order = newOrder(19800);
+    const checkout = await open(order);
+    customerPays(checkout.rzpOrderId, "captured");
+    const held = rzp.orders.get(checkout.rzpOrderId);
+    if (held) held.currency = "USD";
+    const { confirmOrderPayment } = await import("@/lib/razorpay.server");
+    expect(await confirmOrderPayment(order.id)).toBe("pending");
+    expect(order.payment_status).toBe("unpaid");
+  });
+
+  it("two refund requests at the same moment send the money back once", async () => {
+    const order = newOrder(19800);
+    const checkout = await open(order);
+    customerPays(checkout.rzpOrderId, "captured");
+    const { confirmOrderPayment, refundOrderPayment } = await import("@/lib/razorpay.server");
+    await confirmOrderPayment(order.id);
+    order.status = "cancelled"; order.payment_status = "refund_due";
+    const results = await Promise.all([refundOrderPayment(order.id), refundOrderPayment(order.id), refundOrderPayment(order.id)]);
+    expect(results.filter((r) => r === "refunded")).toHaveLength(1);
+    expect(count("POST payments/")).toBe(1);
+    expect(rzp.refunds.get(order.razorpay_payment_id ?? "")).toHaveLength(1);
+    expect(order).toMatchObject({ payment_status: "refunded", refund_claimed_at: null });
+    // A later request sees the finished refund.
+    expect(await refundOrderPayment(order.id)).toBe("refunded");
+    expect(count("POST payments/")).toBe(1);
+  });
+
+  it("a refund that failed at Razorpay can be retried straight away", async () => {
+    const order = newOrder(19800);
+    const checkout = await open(order);
+    customerPays(checkout.rzpOrderId, "captured");
+    const { confirmOrderPayment, refundOrderPayment } = await import("@/lib/razorpay.server");
+    await confirmOrderPayment(order.id);
+    order.status = "cancelled"; order.payment_status = "refund_due";
+    rzp.failNext = 1;
+    await expect(refundOrderPayment(order.id)).rejects.toThrow();
+    expect(order).toMatchObject({ payment_status: "refund_due", refund_claimed_at: null });
+    expect(await refundOrderPayment(order.id)).toBe("refunded");
+    expect(rzp.refunds.get(order.razorpay_payment_id ?? "")).toHaveLength(1);
   });
 });

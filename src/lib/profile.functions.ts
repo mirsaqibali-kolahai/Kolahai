@@ -24,6 +24,9 @@ export const saveCustomerProfile = createServerFn({ method: "POST" })
         phone: data.phone,
         address: data.address,
         landmark: data.landmark,
+        // Only business accounts carry these; a form that does not send them leaves the saved values alone.
+        ...(data.customerType === "business" && data.gstNumber !== undefined ? { gst_number: data.gstNumber } : {}),
+        ...(data.customerType === "business" && data.monthlyConsumption !== undefined ? { monthly_consumption: data.monthlyConsumption } : {}),
       })
       .eq("user_id", context.userId);
     if (error) {

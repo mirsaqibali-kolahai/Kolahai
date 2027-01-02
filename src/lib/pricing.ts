@@ -30,6 +30,29 @@ export function orderTotalPaise(quantity: number, newJars = 0, newJarPricePaise 
   return waterChargePaise(quantity) + newJarChargePaise(newJars, newJarPricePaise);
 }
 
+/** Most jars an approved business account may book in one order: one vehicle's daily load. Home customers stay at MAX_JARS. */
+export const BUSINESS_MAX_JARS = 128;
+
+/** One business price step; the steps are kept in the database (business_pricing_tiers), never in code. */
+export interface BusinessPriceTier { min_jars: number; max_jars: number | null; unit_price_paise: number }
+
+/** The business water price per jar, decided by this one order's quantity (never by monthly consumption). */
+export function businessUnitPricePaise(quantity: number, tiers: readonly BusinessPriceTier[]): number {
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > BUSINESS_MAX_JARS) throw new Error(`Quantity must be between 1 and ${BUSINESS_MAX_JARS}`);
+  const tier = tiers.find((t) => t.min_jars <= quantity && (t.max_jars === null || t.max_jars >= quantity));
+  if (!tier || !Number.isInteger(tier.unit_price_paise) || tier.unit_price_paise <= 0) throw new Error("No business price is set for this quantity");
+  return tier.unit_price_paise;
+}
+
+/** A business order: water at its tier price on every jar, plus the unchanged new jar price on newly purchased jars only. */
+export function businessOrderTotalPaise(quantity: number, unitPricePaise: number, newJars = 0, newJarPricePaise = 0): number {
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > BUSINESS_MAX_JARS) throw new Error(`Quantity must be between 1 and ${BUSINESS_MAX_JARS}`);
+  if (!Number.isInteger(unitPricePaise) || unitPricePaise <= 0) throw new Error("The water price is not set");
+  if (!Number.isInteger(newJars) || newJars < 0 || newJars > quantity) throw new Error("New jars cannot exceed the jars ordered");
+  if (newJars > 0 && (!Number.isInteger(newJarPricePaise) || newJarPricePaise <= 0)) throw new Error("The new jar price is not set");
+  return quantity * unitPricePaise + newJars * (newJars > 0 ? newJarPricePaise : 0);
+}
+
 export function formatRupees(paise: number): string {
   const rupees = paise / 100;
   return `₹${Number.isInteger(rupees) ? rupees : rupees.toFixed(2)}`;

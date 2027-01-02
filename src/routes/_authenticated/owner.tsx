@@ -18,6 +18,8 @@ import { OrderAlerts } from "@/components/order-alerts";
 import { DeliverySetup } from "@/components/delivery-setup";
 import { DeliveryHolidays } from "@/components/delivery-holidays";
 import { deliveryHolidaysQuery } from "@/lib/holiday-queries";
+import { BusinessApprovals } from "@/components/business-approvals";
+import { businessApprovalsQuery } from "@/lib/business-approval-queries";
 import { DeliveryZones, DriverZoneSelect } from "@/components/delivery-zones";
 import { BusinessSettings, NewJarPriceSettings, ReportManager } from "@/components/business-admin";
 import { useServerFn } from "@tanstack/react-start";
@@ -36,6 +38,7 @@ const VIEWS = [
   { id: "zones", label: "Delivery zones" },
   { id: "holidays", label: "Holidays" },
   { id: "customers", label: "Customers" },
+  { id: "approvals", label: "Business Account Approvals" },
   { id: "delivery setup", label: "Delivery setup" },
   { id: "lab reports", label: "Lab reports" },
   { id: "settings", label: "Settings" },
@@ -77,6 +80,7 @@ export const Route = createFileRoute("/_authenticated/owner")({
     context.queryClient.ensureQueryData(waterQualityReportsQuery),
     context.queryClient.ensureQueryData(paymentOverviewQuery),
     context.queryClient.ensureQueryData(onlinePaymentOrdersQuery),
+    context.queryClient.ensureQueryData(businessApprovalsQuery),
     ]);
   },
   component: OwnerDashboard,
@@ -146,6 +150,7 @@ function OwnerDashboard() {
       {view === "settings" ? <section className="mt-5"><div className="space-y-8"><NewJarPriceSettings /><BusinessSettings /></div></section> : null}
       {view === "zones" ? <section className="mt-5"><DeliveryZones /></section> : null}
       {view === "holidays" ? <section className="mt-5"><DeliveryHolidays /></section> : null}
+      {view === "approvals" ? <section className="mt-5"><BusinessApprovals /></section> : null}
       {view === "delivery setup" ? <section className="mt-5"><DeliverySetup /></section> : null}
       {view === "drivers" ? <section className="mt-5">
         <h2 className="text-lg font-semibold">Approved drivers</h2>

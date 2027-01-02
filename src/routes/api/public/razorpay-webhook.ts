@@ -16,9 +16,16 @@ export const Route = createFileRoute("/api/public/razorpay-webhook")({
     const rzpOrderId = payment?.entity["order_id"] ?? order?.entity["id"];
     if (typeof rzpOrderId !== "string" || !/^order_[A-Za-z0-9]+$/.test(rzpOrderId)) return Response.json({ received: true });
     try {
-      const { confirmOrderPayment, orderIdForRazorpayOrder } = await import("@/lib/razorpay.server");
+      const { confirmOrderPayment, confirmWalletTopup, orderIdForRazorpayOrder, walletTopupIdForRazorpayOrder } = await import("@/lib/razorpay.server");
+      // Customer orders first, exactly as before; only an id that is not an order is looked up as a wallet recharge.
       const orderId = await orderIdForRazorpayOrder(rzpOrderId);
-      if (orderId) await confirmOrderPayment(orderId);
+      if (orderId) {
+        await confirmOrderPayment(orderId);
+        return Response.json({ received: true });
+      }
+      const topupId = await walletTopupIdForRazorpayOrder(rzpOrderId);
+      // A repeated notice for a recharge that is already credited still answers "received".
+      if (topupId) await confirmWalletTopup(topupId);
       return Response.json({ received: true });
     } catch (error) {
       // A failed read or save asks Razorpay to deliver the event again.

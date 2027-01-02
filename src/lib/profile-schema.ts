@@ -9,6 +9,10 @@ export const customerProfileSchema = z
     phone: z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number"),
     address: z.string().trim().min(5, "Enter the full delivery address").max(300),
     landmark: z.string().trim().max(120).default(""),
+    /** Optional 15-character GSTIN; business accounts only. */
+    gstNumber: z.string().trim().toUpperCase().regex(/^([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])?$/, "Enter a valid 15-character GST number").optional(),
+    /** Optional estimate of jars used in a month; business accounts only. */
+    monthlyConsumption: z.number().int().min(1).max(100000).optional(),
   })
   .superRefine((value, context) => {
     if (value.customerType === "residential" && value.customerName.length < 2) {
