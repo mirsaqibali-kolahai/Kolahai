@@ -2,6 +2,7 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, Check, CircleCheck, CreditCard, Droplets, MapPin, Pencil, ReceiptText, Recycle, UserRound, Wallet, type LucideIcon } from "lucide-react";
+import { format } from "date-fns";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { JarImage } from "@/components/jar-image";
 import { QuantityStepper } from "@/components/product-card";
@@ -9,6 +10,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Calendar } from "@/components/ui/calendar";
 import { LocationPicker, type PickedLocation } from "@/components/location-picker";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -184,6 +186,7 @@ function OrderPage() {
   const [pendingOrder, setPendingOrder] = useState<OrderInput | null>(null);
   const [draftReady, setDraftReady] = useState(false);
   const [chosenDate, setChosenDate] = useState<string | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
   const [review, setReview] = useState<{ mode: "confirm" | "full"; date: string; fullDate: string; input: OrderInput } | null>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -436,6 +439,15 @@ function OrderPage() {
 
   const selectedDay = days.find((d) => d.date === chosenDate && dayHasRoom(d, quantity)) ?? (days[0] && dayHasRoom(days[0], quantity) ? days[0] : null);
   const nextDay = firstDayWithRoom(days, quantity);
+  const businessCalendarDays = approved ? visibleDays : [];
+  const businessCalendarStart = businessCalendarDays[0]?.date;
+  const businessCalendarEnd = businessCalendarDays[businessCalendarDays.length - 1]?.date;
+  const businessCalendarByDate = new Map(businessCalendarDays.map((day) => [day.date, day]));
+  const calendarFocusDate = approved ? selectedDay?.date ?? businessCalendarStart : undefined;
+  useEffect(() => {
+    if (!approved || !calendarFocusDate) return;
+    setCalendarMonth(new Date(`${calendarFocusDate}T12:00:00`));
+  }, [approved, calendarFocusDate]);
 
   const err = (key: string) =>
     errors[key] ? <p className="mt-1.5 rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-destructive">{errors[key]}</p> : null;
@@ -586,7 +598,29 @@ function OrderPage() {
       <Section icon={CalendarDays} tone="bg-sun text-sun-foreground" title="Delivery day">
       <fieldset>
         <legend className="sr-only">Delivery day</legend>
-        <div className={`grid gap-3 sm:grid-cols-3 ${approved ? "max-h-96 grid-cols-2 overflow-y-auto p-0.5" : ""}`} role="radiogroup" aria-label="Delivery day">
+        {approved ? (
+          <div data-testid="business-delivery-calendar" className="rounded-2xl border border-input bg-secondary/30 p-2">
+            <Calendar
+              mode="single"
+              selected={selectedDay ? new Date(`${selectedDay.date}T12:00:00`) : undefined}
+              onSelect={(date) => { if (date) setChosenDate(format(date, "yyyy-MM-dd")); }}
+              month={calendarMonth}
+              onMonthChange={setCalendarMonth}
+              {...(businessCalendarStart ? { startMonth: new Date(`${businessCalendarStart}T12:00:00`) } : {})}
+              {...(businessCalendarEnd ? { endMonth: new Date(`${businessCalendarEnd}T12:00:00`) } : {})}
+              disabled={(date) => {
+                const day = businessCalendarByDate.get(format(date, "yyyy-MM-dd"));
+                return !day || day.holiday || !dayHasRoom(day, quantity);
+              }}
+              showOutsideDays={false}
+              className="pointer-events-auto w-full"
+              classNames={{ root: "w-full" }}
+              aria-label="Business delivery day calendar"
+            />
+            <p className="px-2 pt-2 pb-1 text-xs text-muted-foreground">Choose an available date. Closed and fully booked dates are disabled.</p>
+          </div>
+        ) : (
+        <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Delivery day">
           {visibleDays.map((d) => {
             const room = !d.holiday && dayHasRoom(d, quantity);
             const active = !d.holiday && selectedDay?.date === d.date;
@@ -609,6 +643,7 @@ function OrderPage() {
             );
           })}
         </div>
+        )}
         <p data-testid="delivery-summary" className="mt-3 flex items-start gap-2 text-sm font-bold text-primary">
           <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{!place ? "Confirm your delivery location to see available dates." : !served ? "Delivery isn't available for your saved address right now." : !zoneDays ? "Checking available delivery dates…" : selectedDay ? `Delivery on ${formatLongDeliveryDate(selectedDay.date)}` : nextDay && days[0] ? fullyBookedMessage(localDeliveryDate(), days[0].date, nextDay.date).replace(" Would you like to proceed?", "") : noDaysText}</span>
