@@ -41,7 +41,7 @@ export function SiteHeader({ phone }: { phone: string }) {
 
         <div className="flex max-w-44 shrink-0 flex-wrap items-center justify-end gap-1 sm:max-w-none sm:gap-2">
           <Button asChild variant="secondary" className="h-9 rounded-full px-3 text-primary sm:px-4">
-            <Link to="/auth" aria-label="Business ordering">
+            <Link to="/business" aria-label="Business ordering">
               <span className="hidden sm:inline">Business ordering</span>
               <span className="sm:hidden">Business</span>
             </Link>

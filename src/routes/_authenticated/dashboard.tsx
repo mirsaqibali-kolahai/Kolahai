@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowRight, ClipboardList, FlaskConical, MapPin, Truck, UserRound, type LucideIcon } from "lucide-react";
 import { useState } from "react";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { myOrdersQuery } from "@/lib/order-queries";
 import { JAR_PRICE_PAISE, MAX_JARS, formatRupees } from "@/lib/pricing";
 import { requireArea } from "@/lib/role-guard";
+import { myProfileQuery } from "@/lib/profile-queries";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -25,7 +26,11 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       { name: "robots", content: "noindex" },
     ],
   }),
-  beforeLoad: ({ context }) => requireArea(context.queryClient, context.userId, "customer"),
+  beforeLoad: async ({ context }) => {
+    await requireArea(context.queryClient, context.userId, "customer");
+    const profile = await context.queryClient.fetchQuery(myProfileQuery(context.userId));
+    if (profile.customer_type === "business") throw redirect({ to: "/business-account" });
+  },
   loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(myOrdersQuery(context.userId)), context.queryClient.ensureQueryData(deliverySettingsQuery)]),
   component: DashboardPage,
   errorComponent: RouteError,

@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { emailPasswordSchema } from "@/lib/auth-schema";
 import type { Role } from "@/lib/roles";
 
-export function EmailLogin({ area }: { area: Role }) {
+export function EmailLogin({ area, allowRegistration = true }: { area: Role; allowRegistration?: boolean }) {
   const queryClient = useQueryClient();
   const [register, setRegister] = useState(false);
   const [email, setEmail] = useState("");
@@ -49,7 +49,7 @@ export function EmailLogin({ area }: { area: Role }) {
     <Button type="submit" disabled={busy} className="h-12 w-full rounded-full text-base">{busy ? "Please wait…" : register ? "Register with email" : "Sign in"}</Button>
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
       <Link to="/forgot-password" className="text-primary underline underline-offset-4">Forgot password?</Link>
-      {area === "customer" ? <Button type="button" variant="link" className="px-0" onClick={() => { setRegister(!register); setError(""); }}>{register ? "Already registered? Sign in" : "New customer? Register"}</Button> : null}
+      {area === "customer" && allowRegistration ? <Button type="button" variant="link" className="px-0" onClick={() => { setRegister(!register); setError(""); }}>{register ? "Already registered? Sign in" : "New customer? Register"}</Button> : null}
     </div>
   </form>;
 }

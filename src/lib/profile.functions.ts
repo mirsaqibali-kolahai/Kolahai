@@ -2,6 +2,27 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { customerProfileSchema } from "./profile-schema";
+import { registrationDetails } from "./business-registration";
+
+export const completeBusinessRegistration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: roles, error: roleError } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
+    if (roleError || roles?.length) return { ok: false as const, error: "Only customer accounts can register a business." };
+    const { data, error: authError } = await context.supabase.auth.getUser();
+    if (authError || data.user?.id !== context.userId || !data.user.email_confirmed_at) return { ok: false as const, error: "Verify your email before completing registration." };
+    const details = registrationDetails(data.user.user_metadata);
+    if (!details) return { ok: false as const, error: "Business details are missing. Please complete your customer profile." };
+    const { error } = await context.supabase.from("profiles").update({
+      customer_type: "business", business_name: details.businessName,
+      contact_name: details.contactName, phone: details.phone, address: details.address,
+      landmark: details.landmark, gst_number: details.gstNumber ?? "",
+      monthly_consumption: details.monthlyConsumption ?? null,
+    }).eq("user_id", context.userId).is("customer_type", null);
+    // The existing database trigger assigns pending approval. Repeated calls cannot overwrite a profile.
+    if (error) return { ok: false as const, error: "Couldn't save your registration. Please try again." };
+    return { ok: true as const };
+  });
 
 export const saveCustomerProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
