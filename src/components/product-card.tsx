@@ -11,7 +11,7 @@ export function QuantityStepper({ value, min, max, onChange, fewer, more, testId
       <button type="button" aria-label={fewer} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} className={`${btn} bg-card text-primary shadow-xs hover:bg-ice`}>
         <Minus />
       </button>
-      <span data-testid={testId} className="w-8 text-center font-display text-xl font-extrabold tabular-nums">{value}</span>
+      <span data-testid={testId} className="min-w-8 px-0.5 text-center font-display text-xl font-extrabold tabular-nums">{value}</span>
       <button type="button" aria-label={more} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} className={`${btn} bg-primary text-primary-foreground shadow-xs hover:bg-primary-deep`}>
         <Plus />
       </button>

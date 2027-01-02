@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, Check, CircleCheck, CreditCard, Droplets, MapPin, Pencil, ReceiptText, Recycle, UserRound, Wallet, type LucideIcon } from "lucide-react";
@@ -25,7 +25,8 @@ import { placeOrder } from "@/lib/orders.functions";
 import { useOnlinePayment } from "@/hooks/use-online-payment";
 import { trackMetaCheckout } from "@/lib/meta-events";
 import type { PaymentMethod } from "@/lib/payments";
-import { JAR_PRICE_PAISE, MAX_JARS, formatRupees, newJarChargePaise, waterChargePaise } from "@/lib/pricing";
+import { BUSINESS_MAX_JARS, JAR_PRICE_PAISE, MAX_JARS, businessUnitPricePaise, checkoutChargesPaise, formatRupees, tierRangeLabel, type BusinessPriceTier } from "@/lib/pricing";
+import { businessPriceTiersQuery, myDeliveryWindowQuery } from "@/lib/business-order-queries";
 import { jarReminder, refillCount } from "@/lib/order-jars";
 import { myOrdersQuery } from "@/lib/order-queries";
 import { deliveryAvailabilityAtQuery, checkoutSettingsQuery, zoneMapQuery } from "@/lib/delivery-queries";
@@ -67,7 +68,29 @@ export const Route = createFileRoute("/order")({
   notFoundComponent: RouteNotFound,
 });
 
-function Stepper({ title, hint, value, min, max, onChange, fewer, more, testId }: { title: string; hint: string; value: number; min: number; max: number; onChange: (n: number) => void; fewer: string; more: string; testId: string }) {
+/** A typed quantity beside the +/- buttons, for business orders of many jars. */
+function TypedQuantity({ id, value, min, max, onChange }: { id: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => { setText((current) => (current !== "" && Number(current) === value ? current : String(value))); }, [value]);
+  return (
+    <Input
+      id={id}
+      inputMode="numeric"
+      maxLength={3}
+      className="h-11 w-24 text-center font-bold"
+      value={text}
+      onChange={(e) => {
+        const next = e.target.value.replace(/\D/g, "");
+        setText(next);
+        const n = Number(next);
+        if (next !== "" && n >= min && n <= max) onChange(n);
+      }}
+      onBlur={() => setText(String(value))}
+    />
+  );
+}
+
+function Stepper({ title, hint, value, min, max, onChange, fewer, more, testId, typed }: { title: string; hint: string; value: number; min: number; max: number; onChange: (n: number) => void; fewer: string; more: string; testId: string; typed?: boolean }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-2xl bg-secondary/60 p-3.5">
       <div className="min-w-0">
@@ -75,6 +98,12 @@ function Stepper({ title, hint, value, min, max, onChange, fewer, more, testId }
         <p className="text-xs text-muted-foreground sm:text-sm">{hint}</p>
       </div>
       <QuantityStepper value={value} min={min} max={max} onChange={onChange} fewer={fewer} more={more} testId={testId} />
+      {typed ? (
+        <div className="col-span-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+          <Label htmlFor={`${testId}-typed`} className="text-sm">Or type the number ({min}–{max})</Label>
+          <TypedQuantity id={`${testId}-typed`} value={value} min={min} max={max} onChange={onChange} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -93,31 +122,30 @@ function Section({ icon: Icon, tone, title, children }: { icon: LucideIcon; tone
 }
 
 /** Water and new jar charges shown separately, then the total, exactly as the server will charge them. */
-function PriceBreakdown({ quantity, newJars, newJarPrice }: { quantity: number; newJars: number; newJarPrice: number }) {
-  const water = waterChargePaise(quantity);
-  const jars = newJarChargePaise(newJars, newJarPrice);
+function PriceBreakdown({ quantity, newJars, newJarPrice, unitPrice }: { quantity: number; newJars: number; newJarPrice: number; unitPrice: number }) {
+  const { water, jars, total } = checkoutChargesPaise(quantity, unitPrice, newJars, newJarPrice);
   return (
     <dl data-testid="price-breakdown" className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
-      <dt>Water · {quantity} × {formatRupees(JAR_PRICE_PAISE)}</dt>
+      <dt>Water · {quantity} × {formatRupees(unitPrice)}</dt>
       <dd className="text-right font-medium">{formatRupees(water)}</dd>
       {newJars > 0 ? <>
         <dt>New {newJars === 1 ? "jar" : "jars"} · {newJars} × {formatRupees(newJarPrice)}</dt>
         <dd className="text-right font-medium">{formatRupees(jars)}</dd>
       </> : null}
       <dt className="mt-1 border-t border-dashed border-input pt-2 font-bold">Total</dt>
-      <dd className="mt-1 border-t border-dashed border-input pt-2 text-right font-display text-lg font-extrabold text-primary">{formatRupees(water + jars)}</dd>
+      <dd className="mt-1 border-t border-dashed border-input pt-2 text-right font-display text-lg font-extrabold text-primary">{formatRupees(total)}</dd>
     </dl>
   );
 }
 
-function ReviewJars({ quantity, newJars, newJarPrice }: { quantity: number; newJars: number; newJarPrice: number }) {
+function ReviewJars({ quantity, newJars, newJarPrice, unitPrice }: { quantity: number; newJars: number; newJarPrice: number; unitPrice: number }) {
   const counts = { quantity, new_jar_quantity: newJars };
   const { reminder, newJarNote } = jarReminder(counts);
   return (
     <>
       <div className="rounded-2xl bg-secondary/60 p-4">
         <p className="mb-2 text-xs font-bold uppercase tracking-wide text-primary">{newJars === 0 ? "Water refill" : refillCount(counts) === 0 ? "Water with new jar" : "Water with new jar + refills"}</p>
-        <PriceBreakdown quantity={quantity} newJars={newJars} newJarPrice={newJarPrice} />
+        <PriceBreakdown quantity={quantity} newJars={newJars} newJarPrice={newJarPrice} unitPrice={unitPrice} />
       </div>
       <div data-testid="jar-reminder" className="rounded-2xl bg-sun-soft p-4 text-sm">
         {reminder ? <p className="font-medium">{reminder}</p> : null}
@@ -126,6 +154,12 @@ function ReviewJars({ quantity, newJars, newJarPrice }: { quantity: number; newJ
       </div>
     </>
   );
+}
+
+/** The business water price for this quantity, or null while the prices are loading or none covers it. */
+function businessPriceOrNull(quantity: number, tiers: readonly BusinessPriceTier[] | undefined): number | null {
+  if (!tiers || tiers.length === 0) return null;
+  try { return businessUnitPricePaise(quantity, tiers); } catch { return null; }
 }
 
 const UNSERVED_ADDRESS = "We don't deliver to this address right now. Please choose another delivery location.";
@@ -140,6 +174,11 @@ function OrderPage() {
   const { data: addresses = [] } = useQuery({ ...myAddressesQuery(userId), enabled: !!user && role === "customer" });
   const { data: deliverySettings } = useSuspenseQuery(checkoutSettingsQuery);
   const { data: profile } = useQuery({ ...myProfileQuery(userId), enabled: !!user && role === "customer" });
+  // Display only: the server and the database decide again who is an approved business.
+  const business = profile?.customer_type === "business";
+  const approved = business && profile?.business_approval_status === "approved";
+  const { data: tiers } = useQuery({ ...businessPriceTiersQuery(userId), enabled: approved });
+  const maxJars = approved ? BUSINESS_MAX_JARS : MAX_JARS;
   const { data: zoneMap } = useSuspenseQuery(zoneMapQuery);
   const [authOpen, setAuthOpen] = useState(false);
   const [pendingOrder, setPendingOrder] = useState<OrderInput | null>(null);
@@ -163,8 +202,11 @@ function OrderPage() {
   const [refillQty, setRefillQty] = useState(search.qty ?? 1);
   const [newQty, setNewQty] = useState(search.qty ?? 1);
   const [extraRefills, setExtraRefills] = useState(0);
-  const newJars = kind === "new" ? newQty : 0;
-  const quantity = kind === "new" ? newQty + extraRefills : refillQty;
+  const newJars = kind === "new" ? Math.min(newQty, maxJars) : 0;
+  const quantity = Math.min(kind === "new" ? newQty + extraRefills : refillQty, maxJars);
+  // An approved business pays the price step for this order's quantity; everyone else the home price. Null while business prices are unavailable.
+  const unitPrice = approved ? businessPriceOrNull(quantity, tiers) : JAR_PRICE_PAISE;
+  const shownPrice = unitPrice ?? JAR_PRICE_PAISE;
   const [name, setName] = useState(profile?.customer_type === "business" ? profile.business_name : profile?.customer_name ?? "");
   const [phone, setPhone] = useState(profile?.phone ?? "");
   // The default address is stored on the account, so it follows the customer to any device.
@@ -179,11 +221,16 @@ function OrderPage() {
   // A saved address may lie in a zone the admin has since switched off.
   const served = place === null || isDeliverable(zoneMap, place);
   // Remaining places per day in the zone of the delivery pin, refreshed as other customers book.
-  const { data: zoneDays } = useQuery({ ...deliveryAvailabilityAtQuery(place ? { lat: place.lat, lng: place.lng } : null), placeholderData: keepPreviousData, refetchInterval: 20_000, refetchOnWindowFocus: true });
+  const point = place ? { lat: place.lat, lng: place.lng } : null;
+  const { data: homeDays } = useQuery({ ...deliveryAvailabilityAtQuery(point), placeholderData: keepPreviousData, refetchInterval: 20_000, refetchOnWindowFocus: true, enabled: !approved });
+  // An approved business books from its own, longer calendar.
+  const { data: businessDays } = useQuery({ ...myDeliveryWindowQuery(userId, point), placeholderData: keepPreviousData, refetchInterval: 20_000, refetchOnWindowFocus: true, enabled: approved });
+  const zoneDays = approved ? businessDays : homeDays;
+  const noDaysText = approved ? "All delivery days in the next 30 days are fully booked." : "All delivery days this week are fully booked.";
   const { data: closedDays = [] } = useQuery(closedDeliveryDaysQuery);
   // Closed dates stay out of booking calculations but remain visible in the date cards.
   const days = served ? (zoneDays ?? []).filter((day) => !closedDays.includes(day.date)) : [];
-  const visibleDays = served ? bookingWindowDays(days, closedDays) : [];
+  const visibleDays = served ? bookingWindowDays(days, closedDays, approved ? days.length : 3) : [];
 
   function applyAddress(a: (typeof addresses)[number]) {
     setAddressId(a.id);
@@ -233,7 +280,8 @@ function OrderPage() {
           // Someone else took the last places, or the cutoff passed: show the customer the fresh choice.
           setChosenDate(null);
           const input = variables.data;
-          const fresh = await queryClient.fetchQuery(deliveryAvailabilityAtQuery({ lat: input.lat, lng: input.lng }));
+          const pin = { lat: input.lat, lng: input.lng };
+          const fresh = approved ? await queryClient.fetchQuery(myDeliveryWindowQuery(userId, pin)) : await queryClient.fetchQuery(deliveryAvailabilityAtQuery(pin));
           const next = firstDayWithRoom(fresh, input.quantity);
           const first = fresh[0];
           if (result.reason === "full" && next && first) {
@@ -247,7 +295,9 @@ function OrderPage() {
           setEditing(true);
         }
         // The admin may have changed the jar price since this page loaded.
-        if (result.reason === "price") await Promise.all([queryClient.invalidateQueries({ queryKey: ["delivery-settings"] }), queryClient.invalidateQueries({ queryKey: ["checkout-settings"] })]);
+        if (result.reason === "price") await Promise.all([queryClient.invalidateQueries({ queryKey: ["delivery-settings"] }), queryClient.invalidateQueries({ queryKey: ["checkout-settings"] }), queryClient.invalidateQueries({ queryKey: ["business-price-tiers"] })]);
+        // The admin may have withdrawn the approval since this page loaded.
+        if (result.reason === "approval") await queryClient.invalidateQueries({ queryKey: ["profile"] });
         toast.error(result.error);
         return;
       }
@@ -292,6 +342,10 @@ function OrderPage() {
       document.getElementById("order-kind")?.scrollIntoView({ block: "center" });
       return;
     }
+    if (unitPrice === null) {
+      toast.error("Business prices are not available right now. Please try again in a moment.");
+      return;
+    }
     const parsed = orderInputSchema.safeParse({
       customerName: name,
       phone,
@@ -307,6 +361,8 @@ function OrderPage() {
       quantity,
       newJars,
       ...(newJars > 0 ? { newJarPricePaise: newJarPrice } : {}),
+      // The business price the customer was shown; the server refuses the order if it has changed.
+      ...(approved ? { unitPricePaise: unitPrice } : {}),
       lat: place.lat,
       lng: place.lng,
       paymentMethod: payment,
@@ -326,11 +382,11 @@ function OrderPage() {
     const target = days.find((d) => d.date === chosenDate) ?? first;
     const next = firstDayWithRoom(days, parsed.data.quantity);
     if (!target || !first || !next) {
-      toast.error("All delivery days this week are fully booked. Please contact Kolahai support.");
+      toast.error(`${noDaysText} Please contact Kolahai support.`);
       return;
     }
     // The delivery date is always shown and confirmed before the order is sent.
-    void trackMetaCheckout((waterChargePaise(parsed.data.quantity) + newJarChargePaise(parsed.data.newJars, newJarPrice)) / 100);
+    void trackMetaCheckout(checkoutChargesPaise(parsed.data.quantity, unitPrice, parsed.data.newJars, newJarPrice).total / 100);
     setReview(dayHasRoom(target, parsed.data.quantity)
       ? { mode: "confirm", date: target.date, fullDate: target.date, input: parsed.data }
       : { mode: "full", date: next.date, fullDate: target.date, input: parsed.data });
@@ -388,15 +444,27 @@ function OrderPage() {
     `relative cursor-pointer rounded-2xl border-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${on ? "border-primary bg-secondary" : "border-transparent bg-secondary/50 hover:border-sky"}`;
   const tick = <span aria-hidden="true" className="absolute top-2.5 right-2.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="size-3.5" /></span>;
 
+  // A business that is waiting for approval, or was not approved, cannot order; the server and the database refuse it too.
+  if (business && !approved) {
+    const rejected = profile?.business_approval_status === "rejected";
+    return (
+      <section data-testid="business-not-approved" className="mx-auto max-w-xl rounded-3xl bg-card p-6 shadow-card">
+        <h1 className="text-2xl font-extrabold">{rejected ? "Business ordering is not available" : "Waiting for approval"}</h1>
+        <p className="my-4 text-sm">{rejected ? "Your business registration was not approved, so orders cannot be placed from this account." : "You can place business orders as soon as the Kolahai Blu team approves your registration."}</p>
+        <Button asChild className="h-11 rounded-full"><Link to="/business-account">My business account</Link></Button>
+      </section>
+    );
+  }
+
   return (
     <form onSubmit={submit} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]" noValidate>
       <div className="flex min-w-0 flex-col gap-4">
       <div className="bg-lake shadow-float relative isolate grid grid-cols-[minmax(0,1fr)_auto] items-end overflow-hidden rounded-[2rem] text-primary-foreground">
         <div aria-hidden="true" className="absolute -right-10 -bottom-20 -z-10 size-52 rounded-full bg-primary-foreground/20" />
         <div className="px-5 py-5 sm:px-7 sm:py-6">
-          <h1 className="text-3xl font-extrabold">Book a jar</h1>
+          <h1 className="text-3xl font-extrabold">{approved ? "Business order" : "Book a jar"}</h1>
           <p className="mt-1 text-sm font-medium opacity-95 sm:text-base">
-            {formatRupees(JAR_PRICE_PAISE)} per 20 L jar of water, delivery included.
+            {approved ? `20 L jars at business prices, up to ${BUSINESS_MAX_JARS} per order, delivery included.` : `${formatRupees(JAR_PRICE_PAISE)} per 20 L jar of water, delivery included.`}
           </p>
         </div>
         <JarImage eager className="mt-3 mr-4 h-28 w-auto sm:mr-8 sm:h-32" />
@@ -455,8 +523,8 @@ function OrderPage() {
           <legend className="sr-only">What do you need?</legend>
           <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Order type">
             {([
-              { id: "refill", title: "Water Refill", price: `${formatRupees(JAR_PRICE_PAISE)} per jar`, text: "I already have a 20 L jar. I will return one empty jar for every refill." },
-              { id: "new", title: "Water with New Jar", price: `${formatRupees(JAR_PRICE_PAISE)} water + ${formatRupees(newJarPrice)} per new jar`, text: "I do not have a 20 L jar. Bring a new jar filled with water." },
+              { id: "refill", title: "Water Refill", price: `${formatRupees(shownPrice)} per jar`, text: "I already have a 20 L jar. I will return one empty jar for every refill." },
+              { id: "new", title: "Water with New Jar", price: `${formatRupees(shownPrice)} water + ${formatRupees(newJarPrice)} per new jar`, text: "I do not have a 20 L jar. Bring a new jar filled with water." },
             ] as const).map((o) => (
               <button
                 key={o.id}
@@ -485,13 +553,30 @@ function OrderPage() {
 
       {kind ? (
         <Section icon={Recycle} tone="bg-sky text-navy" title="How many jars?">
+          {approved && tiers && tiers.length > 0 ? (
+            <div className="mb-3">
+              <p className="mb-2 text-sm font-bold">Business water price, by the jars in this order</p>
+              <ul data-testid="business-prices" className="grid grid-cols-3 gap-2">
+                {tiers.map((t) => {
+                  const on = t.min_jars <= quantity && (t.max_jars === null || t.max_jars >= quantity);
+                  return (
+                    <li key={t.min_jars} {...(on ? { "aria-current": "true" as const } : {})} className={`rounded-2xl border-2 px-2 py-2 text-center ${on ? "border-primary bg-secondary" : "border-transparent bg-secondary/50"}`}>
+                      <span className="block text-xs text-muted-foreground">{tierRangeLabel(t)}</span>
+                      <span className="block font-display text-lg font-extrabold text-primary">{formatRupees(t.unit_price_paise)}</span>
+                      <span className="block text-xs">per jar</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
           <div className="flex flex-col gap-3">
             {kind === "refill" ? (
-              <Stepper title="How many refills?" hint={`Up to ${MAX_JARS} per order · one empty jar back for each`} value={refillQty} min={1} max={MAX_JARS} onChange={setRefillQty} fewer="Fewer jars" more="More jars" testId="quantity" />
+              <Stepper title="How many refills?" hint={`Up to ${maxJars} per order · one empty jar back for each`} value={Math.min(refillQty, maxJars)} min={1} max={maxJars} onChange={setRefillQty} fewer="Fewer jars" more="More jars" testId="quantity" typed={approved} />
             ) : (
               <>
-                <Stepper title="New jars with water" hint={`${formatRupees(JAR_PRICE_PAISE + newJarPrice)} each · no empty jar needed`} value={newQty} min={1} max={MAX_JARS - extraRefills} onChange={setNewQty} fewer="Fewer new jars" more="More new jars" testId="new-jars" />
-                <Stepper title="Refills for jars you already have" hint={`${formatRupees(JAR_PRICE_PAISE)} each · optional`} value={extraRefills} min={0} max={MAX_JARS - newQty} onChange={setExtraRefills} fewer="Fewer refills" more="More refills" testId="extra-refills" />
+                <Stepper title="New jars with water" hint={`${formatRupees(shownPrice + newJarPrice)} each · no empty jar needed`} value={newJars} min={1} max={maxJars - extraRefills} onChange={setNewQty} fewer="Fewer new jars" more="More new jars" testId="new-jars" typed={approved} />
+                <Stepper title="Refills for jars you already have" hint={`${formatRupees(shownPrice)} each · optional`} value={quantity - newJars} min={0} max={maxJars - newJars} onChange={setExtraRefills} fewer="Fewer refills" more="More refills" testId="extra-refills" typed={approved} />
               </>
             )}
           </div>
@@ -501,7 +586,7 @@ function OrderPage() {
       <Section icon={CalendarDays} tone="bg-sun text-sun-foreground" title="Delivery day">
       <fieldset>
         <legend className="sr-only">Delivery day</legend>
-        <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Delivery day">
+        <div className={`grid gap-3 sm:grid-cols-3 ${approved ? "max-h-96 grid-cols-2 overflow-y-auto p-0.5" : ""}`} role="radiogroup" aria-label="Delivery day">
           {visibleDays.map((d) => {
             const room = !d.holiday && dayHasRoom(d, quantity);
             const active = !d.holiday && selectedDay?.date === d.date;
@@ -526,17 +611,17 @@ function OrderPage() {
         </div>
         <p data-testid="delivery-summary" className="mt-3 flex items-start gap-2 text-sm font-bold text-primary">
           <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>{!place ? "Confirm your delivery location to see available dates." : !served ? "Delivery isn't available for your saved address right now." : !zoneDays ? "Checking available delivery dates…" : selectedDay ? `Delivery on ${formatLongDeliveryDate(selectedDay.date)}` : nextDay && days[0] ? fullyBookedMessage(localDeliveryDate(), days[0].date, nextDay.date).replace(" Would you like to proceed?", "") : "All delivery days this week are fully booked."}</span>
+          <span>{!place ? "Confirm your delivery location to see available dates." : !served ? "Delivery isn't available for your saved address right now." : !zoneDays ? "Checking available delivery dates…" : selectedDay ? `Delivery on ${formatLongDeliveryDate(selectedDay.date)}` : nextDay && days[0] ? fullyBookedMessage(localDeliveryDate(), days[0].date, nextDay.date).replace(" Would you like to proceed?", "") : noDaysText}</span>
         </p>
         {closedDays.length > 0 ? <p className="mt-2 rounded-xl bg-secondary p-3 text-sm text-primary">Closed for delivery: {closedDays.map(formatLongDeliveryDate).join(" · ")}. Choose one of the open dates above.</p> : null}
-        <p className="mt-1 text-xs text-muted-foreground">Daily cutoff {deliverySettings.cutoff_time.slice(0, 5)} · Srinagar time. Holiday dates are shown but cannot be booked. You confirm the date before the order is placed.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Daily cutoff {deliverySettings.cutoff_time.slice(0, 5)} · Srinagar time. Holiday dates are shown but cannot be booked. {approved ? "Business accounts can book up to 30 days ahead. " : ""}You confirm the date before the order is placed.</p>
       </fieldset>
       </Section>
 
       <Section icon={UserRound} tone="bg-success text-primary-foreground" title="Your details">
       <div className="grid gap-4 sm:grid-cols-2">
       <div>
-        <Label htmlFor="name">Your name</Label>
+        <Label htmlFor="name">{approved ? "Business name" : "Your name"}</Label>
         <Input id="name" className="mt-1.5 h-11" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
         {err("customerName")}
       </div>
@@ -564,7 +649,7 @@ function OrderPage() {
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sun text-sun-foreground"><ReceiptText className="size-5" aria-hidden="true" /></span>
           Order summary
         </p>
-        {kind ? <PriceBreakdown quantity={quantity} newJars={newJars} newJarPrice={newJarPrice} /> : null}
+        {kind && unitPrice !== null ? <PriceBreakdown quantity={quantity} newJars={newJars} newJarPrice={newJarPrice} unitPrice={unitPrice} /> : null}
         <fieldset className="mt-4">
           <legend className="mb-2 text-sm font-bold">How would you like to pay?</legend>
           <div className="grid gap-2" role="radiogroup" aria-label="Payment method">
@@ -586,7 +671,7 @@ function OrderPage() {
         <div className="bg-lake mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl px-4 py-3 text-primary-foreground">
           <span className="text-sm font-semibold">{payment === "online" ? "Pay online after confirming" : "Pay the driver on delivery"}</span>
           <span data-testid="total" className="font-display text-3xl font-extrabold">
-            {kind ? formatRupees(waterChargePaise(quantity) + newJarChargePaise(newJars, newJarPrice)) : "—"}
+            {kind && unitPrice !== null ? formatRupees(checkoutChargesPaise(quantity, unitPrice, newJars, newJarPrice).total) : "—"}
           </span>
         </div>
         {kind ? <p data-testid="empties-due" className="mt-2 flex items-start gap-2 rounded-xl bg-sun-soft px-3 py-2 text-sm font-semibold"><Recycle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span>{quantity - newJars > 0 ? `Empty jars to hand to the driver: ${quantity - newJars}` : "No empty jar to return on this delivery."}</span></p> : null}
@@ -615,7 +700,7 @@ function OrderPage() {
                     : review.input.paymentMethod === "online" ? "Check your order below. The secure payment screen opens after you confirm." : "Check your order below. You pay the driver at your door."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
-              <ReviewJars quantity={review.input.quantity} newJars={review.input.newJars} newJarPrice={review.input.newJarPricePaise ?? 0} />
+              <ReviewJars quantity={review.input.quantity} newJars={review.input.newJars} newJarPrice={review.input.newJarPricePaise ?? 0} unitPrice={review.input.unitPricePaise ?? JAR_PRICE_PAISE} />
               <div className="rounded-2xl bg-secondary/60 p-4">
                 <p className="text-xs font-bold uppercase tracking-wide text-primary">Delivery address</p>
                 <p data-testid="confirm-address" className="mt-1 text-sm font-medium">

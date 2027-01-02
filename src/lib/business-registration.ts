@@ -17,7 +17,7 @@ export function registrationDetails(metadata: Record<string, unknown>) {
 }
 
 export function businessStatus(status: string | null) {
-  if (status === "approved") return { title: "Business account approved", text: "Your business has been approved. Business ordering and wallet screens are coming in Stage 2." };
+  if (status === "approved") return { title: "Business account approved", text: "Your business has been approved. You can now order water at business prices." };
   if (status === "rejected") return { title: "Business registration rejected", text: "Your application was not approved. Contact Kolahai Blu support if you need help." };
   return { title: "Waiting for approval", text: "Your business registration has been submitted. The Kolahai Blu team will review your details before you can place business orders." };
 }

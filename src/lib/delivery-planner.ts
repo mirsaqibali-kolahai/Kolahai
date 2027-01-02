@@ -58,10 +58,10 @@ export function distributeRoutes(stops: readonly DeliveryStop[], vehicles: reado
 }
 export interface DayAvailability { date: string; /** Null when no daily limit applies. */ remaining: number | null }
 
-/** Keep the first three non-holiday choices, with closed dates visible alongside them. */
-export function bookingWindowDays(days: readonly DayAvailability[], closedDates: readonly string[]): (DayAvailability & { holiday: boolean })[] {
+/** Keep the first `limit` non-holiday choices (three for home customers), with closed dates visible alongside them. */
+export function bookingWindowDays(days: readonly DayAvailability[], closedDates: readonly string[], limit = 3): (DayAvailability & { holiday: boolean })[] {
   const closed = new Set(closedDates);
-  const choices = days.filter((day) => !closed.has(day.date)).slice(0, 3);
+  const choices = days.filter((day) => !closed.has(day.date)).slice(0, limit);
   const lastDate = choices[choices.length - 1]?.date;
   return [
     ...choices.map((day) => ({ ...day, holiday: false })),

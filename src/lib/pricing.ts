@@ -57,3 +57,17 @@ export function formatRupees(paise: number): string {
   const rupees = paise / 100;
   return `₹${Number.isInteger(rupees) ? rupees : rupees.toFixed(2)}`;
 }
+
+/** What checkout shows: water at the given price on every jar, the jar price on new jars only. The server and the database decide the real price and limits. */
+export function checkoutChargesPaise(quantity: number, unitPricePaise: number, newJars = 0, newJarPricePaise = 0): { water: number; jars: number; total: number } {
+  const water = quantity * unitPricePaise;
+  const jars = newJars > 0 ? newJars * newJarPricePaise : 0;
+  return { water, jars, total: water + jars };
+}
+
+/** "1–5 jars", "11 jars or more": the order quantities one business price step covers. */
+export function tierRangeLabel(tier: BusinessPriceTier): string {
+  if (tier.max_jars === null) return `${tier.min_jars} jars or more`;
+  if (tier.max_jars === tier.min_jars) return `${tier.min_jars} ${tier.min_jars === 1 ? "jar" : "jars"}`;
+  return `${tier.min_jars}–${tier.max_jars} jars`;
+}
