@@ -19,14 +19,25 @@ export async function doorRefusal(door: AccountDoor, userId: string): Promise<st
   return doorMismatch(door, data.customer_type);
 }
 
-/** Remembers the door across a Google sign-in, which leaves the page and comes back. */
+/** How long a started sign-in is remembered: long enough to open the emailed link or return from Google. */
+const DOOR_FLAG_MS = 30 * 60 * 1000;
+
+/**
+ * Remembers the door for a sign-in that finishes on a fresh page load: a Google sign-in, or the
+ * emailed link opened in another tab of this browser.
+ */
 export function markDoor(door: AccountDoor) {
-  try { window.sessionStorage.setItem(DOOR_FLAG, door); } catch { /* storage unavailable: the check is skipped */ }
+  try { window.localStorage.setItem(DOOR_FLAG, JSON.stringify({ door, at: Date.now() })); } catch { /* storage unavailable: the check is skipped */ }
 }
+/** Forgets a started sign-in and says whether it was started, recently, at this door. */
 export function takeDoor(door: AccountDoor): boolean {
   try {
-    const marked = window.sessionStorage.getItem(DOOR_FLAG) === door;
-    window.sessionStorage.removeItem(DOOR_FLAG);
-    return marked;
+    const raw = window.localStorage.getItem(DOOR_FLAG);
+    window.localStorage.removeItem(DOOR_FLAG);
+    if (!raw) return false;
+    const saved: unknown = JSON.parse(raw);
+    if (typeof saved !== "object" || saved === null) return false;
+    const entry = saved as { door?: unknown; at?: unknown };
+    return entry.door === door && typeof entry.at === "number" && Date.now() - entry.at < DOOR_FLAG_MS;
   } catch { return false; }
 }

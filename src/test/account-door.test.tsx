@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAccountDoor } from "@/hooks/use-account-door";
-import { doorMismatch, type AccountDoor } from "@/lib/account-door";
+import { doorMismatch, markDoor, takeDoor, type AccountDoor } from "@/lib/account-door";
 
 type Auth = { user: { id: string; email: string } | null; role: "customer" | "admin" | null; isLoading: boolean };
 const state = vi.hoisted(() => ({ auth: { user: null, role: null, isLoading: false } as Auth, type: null as string | null, readFails: false, signOut: vi.fn() }));
@@ -25,7 +25,7 @@ function signInThrough(door: AccountDoor, type: string | null) {
   state.auth = { user: { id: "u1", email: "a@example.com" }, role: "customer", isLoading: false };
   page.rerender(view(door));
 }
-beforeEach(() => { vi.clearAllMocks(); state.auth = { user: null, role: null, isLoading: false }; state.type = null; state.readFails = false; state.signOut.mockResolvedValue({ error: null }); window.sessionStorage.clear(); });
+beforeEach(() => { vi.clearAllMocks(); state.auth = { user: null, role: null, isLoading: false }; state.type = null; state.readFails = false; state.signOut.mockResolvedValue({ error: null }); window.localStorage.clear(); });
 afterEach(cleanup);
 
 describe("one email, one account type", () => {
@@ -63,11 +63,18 @@ describe("one email, one account type", () => {
     expect(screen.getByTestId("ready")).toHaveTextContent("false");
   });
   it("checks a Google sign-in that returns to Customer login", async () => {
-    window.sessionStorage.setItem("kolahai-sign-in-door", "residential");
+    markDoor("residential");
     state.type = "business";
     state.auth = { user: { id: "u1", email: "a@example.com" }, role: "customer", isLoading: false };
     render(view("residential"));
     await waitFor(() => expect(state.signOut).toHaveBeenCalledTimes(1));
+  });
+  it("forgets a sign-in started at the other screen or too long ago", () => {
+    markDoor("residential");
+    expect(takeDoor("business")).toBe(false);
+    expect(takeDoor("residential")).toBe(false);
+    window.localStorage.setItem("kolahai-sign-in-door", JSON.stringify({ door: "residential", at: Date.now() - 31 * 60 * 1000 }));
+    expect(takeDoor("residential")).toBe(false);
   });
   it("leaves an account that was already signed in alone", async () => {
     state.type = "business";
