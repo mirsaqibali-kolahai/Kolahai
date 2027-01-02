@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { customerProfileSchema } from "./profile-schema";
+import { placeAddressSchema } from "./address-schema";
 
-export const businessDetailsSchema = customerProfileSchema.refine((v) => v.customerType === "business", "Choose a business account");
+export const businessLocationSchema = placeAddressSchema.extend({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
+export const businessDetailsSchema = customerProfileSchema.extend({ location: businessLocationSchema }).refine((v) => v.customerType === "business", "Choose a business account");
 export type BusinessDetails = z.infer<typeof businessDetailsSchema>;
 export const businessRegistrationSchema = z.object({
   details: businessDetailsSchema,

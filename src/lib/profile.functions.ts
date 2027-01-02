@@ -4,6 +4,16 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { customerProfileSchema } from "./profile-schema";
 import { registrationDetails } from "./business-registration";
 
+// Public registration checks only delivery eligibility; no Maps request or private data.
+export const checkBusinessLocation = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).parse(data))
+  .handler(async ({ data }) => {
+    const { createPublicClient } = await import("./public-content.server");
+    const { data: open, error } = await createPublicClient().rpc("delivery_point_open", { _lat: data.lat, _lng: data.lng });
+    if (error) return { ok: false as const, error: "We couldn't check your delivery area. Please try again." };
+    return open ? { ok: true as const } : { ok: false as const, error: "We don't deliver to this business location right now. Choose a location inside our active delivery areas." };
+  });
+
 export const completeBusinessRegistration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -12,10 +22,24 @@ export const completeBusinessRegistration = createServerFn({ method: "POST" })
     const { data, error: authError } = await context.supabase.auth.getUser();
     if (authError || data.user?.id !== context.userId || !data.user.email_confirmed_at) return { ok: false as const, error: "Verify your email before completing registration." };
     const details = registrationDetails(data.user.user_metadata);
-    if (!details) return { ok: false as const, error: "Business details are missing. Please complete your customer profile." };
+    if (!details) return { ok: false as const, error: "Business details or the confirmed delivery location are missing. Please complete your registration." };
+    const { data: profile, error: profileError } = await context.supabase.from("profiles").select("customer_type").eq("user_id", context.userId).single();
+    if (profileError || !profile) return { ok: false as const, error: "Couldn't read your account. Please try again." };
+    if (profile.customer_type) return { ok: true as const };
+    const pin = details.location;
+    const { data: open, error: zoneError } = await context.supabase.rpc("delivery_point_open", { _lat: pin.lat, _lng: pin.lng });
+    if (zoneError) return { ok: false as const, error: "Couldn't check your delivery area. Please try again." };
+    if (!open) return { ok: false as const, error: "We don't deliver to this business location right now. Your registration has not been submitted." };
+    const { error: addressError } = await context.supabase.rpc("save_default_address", {
+      _id: null as unknown as string, _label: "Business", _address: pin.address,
+      _locality: pin.locality, _pin_code: pin.pinCode, _landmark: details.landmark,
+      _lat: pin.lat, _lng: pin.lng, _formatted_address: pin.formattedAddress, _city: pin.city,
+      _place_id: pin.placeId ?? (null as unknown as string), _address_components: pin.components,
+    });
+    if (addressError) return { ok: false as const, error: "Couldn't save your business location. Please try again." };
     const { error } = await context.supabase.from("profiles").update({
       customer_type: "business", business_name: details.businessName,
-      contact_name: details.contactName, phone: details.phone, address: details.address,
+      contact_name: details.contactName, phone: details.phone, address: pin.address,
       landmark: details.landmark, gst_number: details.gstNumber ?? "",
       monthly_consumption: details.monthlyConsumption ?? null,
     }).eq("user_id", context.userId).is("customer_type", null);
