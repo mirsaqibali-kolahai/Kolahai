@@ -95,7 +95,8 @@ describe("verified business profile completion", () => {
   it("cannot overwrite existing profiles or default pins on retries", async () => {
     for (const type of ["residential", "business"]) {
       currentType = type;
-      expect((await handler({ context: context() })).ok).toBe(true);
+      // One email, one account type: a residential account is refused, a business one is already done.
+      expect((await handler({ context: context() })).ok).toBe(type === "business");
       expect(saved).toBeNull(); expect(addressCalls).toEqual([]);
     }
     currentType = null;

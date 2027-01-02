@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { EmailLogin } from "@/components/email-login";
 import { PageBanner } from "@/components/page-banner";
 import { useAuth } from "@/hooks/use-auth";
+import { useAccountDoor } from "@/hooks/use-account-door";
+import { markDoor } from "@/lib/account-door";
 import { lovable } from "@/integrations/lovable";
 import { ROLE_HOME, type Role } from "@/lib/roles";
 
@@ -64,17 +66,20 @@ export function LoginScreen({ area }: { area: Role }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const info = LOGIN_INFO[area];
+  // Customer login is for residential accounts; business accounts have their own sign-in.
+  const door = useAccountDoor(area === "customer" ? "residential" : null);
   const others = (["customer", "driver", "admin"] as const).filter((r) => r !== area);
 
   // Signed in (now, or already): open the dashboard this account is allowed to use.
   useEffect(() => {
-    if (!role) return;
+    if (!role || !door.ready) return;
     if (role !== area && info.wrong) toast.error(info.wrong);
     void navigate({ to: ROLE_HOME[role], replace: true });
-  }, [role, area, info.wrong, navigate]);
+  }, [role, door.ready, area, info.wrong, navigate]);
 
   async function signIn(provider: "google" | "lovable") {
     setBusy(true);
+    if (area === "customer") markDoor("residential");
     const result = await lovable.auth.signInWithOAuth(provider, {
       redirect_uri: `${window.location.origin}${LOGIN_PATH[area]}`,
     });
@@ -102,6 +107,12 @@ export function LoginScreen({ area }: { area: Role }) {
         <PageBanner icon={info.icon} eyebrow={`Kolahai Blu · ${info.name}`} title={info.title} text={info.text} jar={area === "customer"} />
 
         <div className="mt-4 rounded-3xl bg-card p-5 shadow-card sm:p-6">
+          {door.refusal ? (
+            <p role="alert" className="mb-4 rounded-xl bg-danger-soft p-3 text-sm text-destructive">
+              {door.refusal}{" "}
+              <Link to="/business" className="font-semibold underline underline-offset-4">Open Business sign in</Link>
+            </p>
+          ) : null}
           <EmailLogin area={area} />
           <p className="mt-6 flex items-center gap-3 text-xs font-medium text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
             Or continue with your existing account

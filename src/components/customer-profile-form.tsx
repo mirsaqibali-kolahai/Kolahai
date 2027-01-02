@@ -53,18 +53,22 @@ export function CustomerProfileForm({ profile, onboarding = false }: { profile: 
       <PageBanner
         icon={UserRound}
         title={onboarding ? "Welcome to Kolahai Blu" : "My customer profile"}
-        text={onboarding ? "Complete your details once before placing your first order." : "Update your customer type and delivery details."}
+        text={onboarding ? "Complete your details once before placing your first order." : "Update your contact and delivery details."}
         jar={onboarding}
       />
       <div className="mt-4 space-y-5 rounded-3xl bg-card p-5 shadow-card sm:p-6">
         {onboarding ? null : <p className="rounded-xl bg-ice px-3 py-2 text-sm">Your Customer ID: <span className="font-bold text-primary">{profile.customer_number}</span></p>}
-        <fieldset>
-          <legend className="mb-3 font-display text-lg font-bold">How will you be using Kolahai Blu?</legend>
-          <div className="grid grid-cols-2 gap-3">
-            {choice("residential", Home, "Residential Customer")}
-            {choice("business", Building2, "Business Customer")}
-          </div>
-        </fieldset>
+        {profile.customer_type ? (
+          <p className="rounded-xl bg-secondary px-3 py-2 text-sm">Account type: <span className="font-bold">{type === "business" ? "Business Customer" : "Residential Customer"}</span>. One email holds one account type, so this cannot be changed.</p>
+        ) : (
+          <fieldset>
+            <legend className="mb-3 font-display text-lg font-bold">How will you be using Kolahai Blu?</legend>
+            <div className="grid grid-cols-2 gap-3">
+              {choice("residential", Home, "Residential Customer")}
+              {choice("business", Building2, "Business Customer")}
+            </div>
+          </fieldset>
+        )}
         {type ? (
           <div className="grid gap-4 sm:grid-cols-2">
             {type === "residential" ? (

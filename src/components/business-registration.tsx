@@ -14,12 +14,16 @@ import { useMutation } from "@tanstack/react-query";
 import { checkBusinessLocation } from "@/lib/profile.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useAccountDoor } from "@/hooks/use-account-door";
+import { doorRefusal } from "@/lib/account-door";
 import { ROLE_HOME } from "@/lib/roles";
 import { businessRegistrationSchema, type BusinessDetails } from "@/lib/business-registration";
 import { CODE_PATTERN, codeSendError } from "@/lib/auth-errors";
 
 export function BusinessRegistration() {
   const { role, isLoading } = useAuth();
+  // One email, one account type: a residential account that signs in here is signed out again.
+  const door = useAccountDoor("business");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [signIn, setSignIn] = useState(false);
@@ -32,7 +36,7 @@ export function BusinessRegistration() {
   const [picking, setPicking] = useState(true);
   const checkLocation = useServerFn(checkBusinessLocation);
   const locationCheck = useMutation({ mutationFn: (input: { data: { lat: number; lng: number } }) => checkLocation(input) });
-  useEffect(() => { if (role && !busy) void navigate({ to: role === "customer" ? "/business-account" : ROLE_HOME[role], replace: true }); }, [role, busy, navigate]);
+  useEffect(() => { if (role && !busy && door.ready) void navigate({ to: role === "customer" ? "/business-account" : ROLE_HOME[role], replace: true }); }, [role, busy, door.ready, navigate]);
 
   async function register(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
@@ -64,8 +68,10 @@ export function BusinessRegistration() {
     if (!CODE_PATTERN.test(token)) { setError("Enter the verification code from your email."); return; }
     setBusy(true);
     try {
-      const { error: authError } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+      const { data: verified, error: authError } = await supabase.auth.verifyOtp({ email, token, type: "email" });
       if (authError) { setError(authError.status === 429 ? "Please wait before trying again." : "That code is invalid or expired. Check your email or go back to request a new code."); return; }
+      // A residential email cannot also become a business: stop here, the door guard signs it out and explains.
+      if (verified.user && await doorRefusal("business", verified.user.id)) { setDetails(null); return; }
       // An email that already had an account keeps its old sign-up data, so attach these details now.
       if (details) {
         const { error: updateError } = await supabase.auth.updateUser({ data: { kolahai_business_registration: details } });
@@ -100,14 +106,14 @@ export function BusinessRegistration() {
           <div><Label htmlFor="business-monthly">Monthly consumption in jars (optional)</Label><Input id="business-monthly" name="monthlyConsumption" type="number" min={1} max={100000} step={1} className="mt-2 h-11" /></div>
         </fieldset>
         <fieldset className="grid gap-4 sm:grid-cols-2"><legend className="mb-4 text-lg font-bold">Your sign-in email</legend>
-          <div><Label htmlFor="business-email">Email address</Label><Input id="business-email" name="email" type="email" autoComplete="email" required maxLength={254} className="mt-2 h-11" /><p className="mt-1 text-xs text-muted-foreground">No password needed. You sign in with a one-time code sent to this email.</p></div>
+          <div><Label htmlFor="business-email">Email address</Label><Input id="business-email" name="email" type="email" autoComplete="email" required maxLength={254} className="mt-2 h-11" /><p className="mt-1 text-xs text-muted-foreground">No password needed. You sign in with a one-time code sent to this email. An email already used for a residential account cannot be used here.</p></div>
         </fieldset>
         <p className="rounded-2xl bg-ice p-4 text-sm text-primary">Admin approval is required. Registration does not enable business ordering or wallet payments.</p>
         <Button type="submit" variant="sun" disabled={busy || picking || !place} className="h-12 w-full rounded-full text-base">{busy ? "Sending code…" : "Register and send code"}</Button>
         {picking || !place ? <p className="text-sm text-muted-foreground">Confirm your business location above to continue.</p> : null}
         <Button type="button" variant="link" onClick={() => { setSignIn(true); setError(""); }}>Already registered? Sign in</Button>
       </form>}
-      {error ? <p role="alert" className="mt-4 rounded-xl bg-danger-soft p-3 text-sm text-destructive">{error}</p> : null}
+      {error || door.refusal ? <p role="alert" className="mt-4 rounded-xl bg-danger-soft p-3 text-sm text-destructive">{error || door.refusal}{!error && door.refusal ? <> <Link to="/auth" className="font-semibold underline underline-offset-4">Open Customer login</Link></> : null}</p> : null}
     </section>
     <p className="mt-5 text-center text-sm text-muted-foreground">Ordering for home? <Link to="/order" className="font-semibold text-primary underline">Residential ordering</Link></p>
   </div></AppShell>;

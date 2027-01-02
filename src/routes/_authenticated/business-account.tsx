@@ -42,7 +42,7 @@ function BusinessAccount() {
     {mutation.isPending ? <p role="status" className="mt-3">Saving your verified business details…</p> : null}
     {mutation.isError || (mutation.data && !mutation.data.ok) ? <><p role="alert" className="my-4 text-destructive">{mutation.data && !mutation.data.ok ? mutation.data.error : "Couldn't connect. Please try again."}</p><Button onClick={() => mutation.mutate()}>Retry registration</Button><Button asChild variant="link"><Link to="/profile">Complete my profile</Link></Button></> : null}
   </section>;
-  if (profile.customer_type !== "business") return <section className="rounded-3xl bg-card p-6 shadow-card"><h1 className="text-2xl font-bold">You have a residential account</h1><p className="my-4">Your existing account has not been changed. You can update your customer type in My profile.</p><Button asChild><Link to="/dashboard">My dashboard</Link></Button><Button asChild variant="link"><Link to="/profile">My profile</Link></Button></section>;
+  if (profile.customer_type !== "business") return <section className="rounded-3xl bg-card p-6 shadow-card"><h1 className="text-2xl font-bold">You have a residential account</h1><p className="my-4">This email is already used for a residential account, and one email holds one account type. To register a business, sign out and use a different email.</p><Button asChild><Link to="/dashboard">My dashboard</Link></Button><Button asChild variant="link"><Link to="/profile">My profile</Link></Button></section>;
   const status = businessStatus(profile.business_approval_status);
   return <div className="mx-auto max-w-2xl">
     <PageBanner icon={Building2} eyebrow="Kolahai Blu · Business" title={status.title} text={status.text} />

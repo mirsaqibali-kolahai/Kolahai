@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { customerProfileSchema } from "./profile-schema";
 import { registrationDetails } from "./business-registration";
+import { TYPE_LOCKED } from "./account-type";
 
 // Public registration checks only delivery eligibility; no Maps request or private data.
 export const checkBusinessLocation = createServerFn({ method: "POST" })
@@ -25,7 +26,9 @@ export const completeBusinessRegistration = createServerFn({ method: "POST" })
     if (!details) return { ok: false as const, error: "Business details or the confirmed delivery location are missing. Please complete your registration." };
     const { data: profile, error: profileError } = await context.supabase.from("profiles").select("customer_type").eq("user_id", context.userId).single();
     if (profileError || !profile) return { ok: false as const, error: "Couldn't read your account. Please try again." };
-    if (profile.customer_type) return { ok: true as const };
+    if (profile.customer_type === "business") return { ok: true as const };
+    // One email, one account type: a residential account is never turned into a business.
+    if (profile.customer_type) return { ok: false as const, error: TYPE_LOCKED.residential };
     const pin = details.location;
     const { data: open, error: zoneError } = await context.supabase.rpc("delivery_point_open", { _lat: pin.lat, _lng: pin.lng });
     if (zoneError) return { ok: false as const, error: "Couldn't check your delivery area. Please try again." };
@@ -58,6 +61,12 @@ export const saveCustomerProfile = createServerFn({ method: "POST" })
       .eq("user_id", context.userId);
     if (rolesError || (roles ?? []).some((row) => row.role === "admin" || row.role === "driver")) {
       return { ok: false as const, error: "Only customer accounts can edit this profile." };
+    }
+    // One email, one account type; the database refuses the switch too (profiles_customer_type_lock).
+    const { data: current, error: currentError } = await context.supabase.from("profiles").select("customer_type").eq("user_id", context.userId).single();
+    if (currentError || !current) return { ok: false as const, error: "We couldn't save your profile. Please try again." };
+    if (current.customer_type && current.customer_type !== data.customerType) {
+      return { ok: false as const, error: current.customer_type === "business" ? TYPE_LOCKED.business : TYPE_LOCKED.residential };
     }
     const { error } = await context.supabase
       .from("profiles")
