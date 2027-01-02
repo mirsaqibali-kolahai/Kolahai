@@ -61,7 +61,7 @@ export function BusinessApprovals() {
     <li key={r.userId} className="rounded-2xl border border-border bg-card p-4 sm:p-5">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
         <div className="min-w-0">
-          <p className="truncate text-lg font-semibold">{r.businessName || "Business name not given"}</p>
+          <p className="break-words text-lg font-semibold">{r.businessName || "Business name not given"}</p>
           <p className="text-sm text-muted-foreground">Customer ID {r.customerNumber}</p>
         </div>
         <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLE[r.status]}`}>{STATUS_LABEL[r.status]}</span>

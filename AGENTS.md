@@ -54,7 +54,6 @@ use the editor.
 - The default delivery address is the `addresses` row with `is_default` (one per user); `placeOrder` snapshots address, locality, PIN and coordinates onto the order, then calls `save_default_address` under the caller's RLS; shared validation in `src/lib/address-schema.ts`. Why: orders keep an unchangeable copy.
 - Admin dashboard is per delivery cycle: `delivery_cycle_clock()` (DB clock + cutoff) names the active date, `delivery_cycle_summaries()` aggregates, `src/lib/delivery-cycles.ts` decides phase/read-only; the cycle is in the `/owner` URL.
 - `orders` is in the realtime publication; only the admin dashboard subscribes (`useOrdersLive` + a minute refresh).
-- Order export and jar-quantity rules live in `src/lib/AGENTS.md`.
-- Online payment (Razorpay) rules live in `src/lib/AGENTS.md`.
 
 - `/order` is public; sign-in at confirmation, writes stay authenticated. Drafts expire in 30 minutes. Why: browse freely.
+- Order export, jar counts, Razorpay, business approval, wallet and cancel cutoff: rules in `src/lib/AGENTS.md`.

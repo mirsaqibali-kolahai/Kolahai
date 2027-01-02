@@ -1,9 +1,10 @@
 #!/bin/bash
 # Rebuilds the throwaway Stage 1 test database: a copy of the restored export plus the Stage 1 migrations.
-# Usage: build.sh <folder holding 0029.sql .. 0034.sql, or drizzle/migrations>. Never point this at the live database.
+# Usage: build.sh [folder holding the 0029..0034 migration files; default drizzle/migrations]. Never point this at the live database.
+# Needs the throwaway server under /tmp/s1 holding database "kolahai" (a restored export); see README.md.
 set -e
 . /tmp/s1/env.sh
-DIR=${1:-/tmp/s1/m}
+DIR=${1:-drizzle/migrations}
 $SU -d postgres -c "drop database if exists w1" 2>/dev/null
 $SU -d postgres -c "drop role if exists kolahai_approval_executor" 2>/dev/null   # roles belong to the whole test server
 $SU -d postgres -c "create database w1 template kolahai"
