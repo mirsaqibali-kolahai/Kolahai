@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { customerProfileSchema } from "./profile-schema";
-import { emailPasswordSchema } from "./auth-schema";
 
 export const businessDetailsSchema = customerProfileSchema.refine((v) => v.customerType === "business", "Choose a business account");
+export type BusinessDetails = z.infer<typeof businessDetailsSchema>;
 export const businessRegistrationSchema = z.object({
   details: businessDetailsSchema,
-  credentials: emailPasswordSchema,
+  email: z.email("Enter a valid email address").max(254),
 });
 
 // Signup metadata is untrusted form input, never approval or role authority.

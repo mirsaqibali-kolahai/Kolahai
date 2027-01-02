@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { businessRegistrationSchema, registrationDetails, businessStatus } from "@/lib/business-registration";
 const details = { customerType: "business", businessName: "Hotel Dal View", contactName: "Bilal", phone: "9622953994", address: "Rajbagh, Srinagar", gstNumber: "", monthlyConsumption: 30 };
-const credentials = { email: "business@example.com", password: "test-only-password" };
+const email = "business@example.com";
 describe("business registration", () => {
-  it("requires business and contact names together with email and password", () => {
-    expect(businessRegistrationSchema.safeParse({ details, credentials }).success).toBe(true);
-    for (const key of ["businessName", "contactName"]) expect(businessRegistrationSchema.safeParse({ details: { ...details, [key]: "" }, credentials }).success).toBe(false);
-    expect(businessRegistrationSchema.safeParse({ details, credentials: { ...credentials, email: "invalid" } }).success).toBe(false);
+  it("requires business and contact names together with an email and no password", () => {
+    expect(businessRegistrationSchema.safeParse({ details, email }).success).toBe(true);
+    for (const key of ["businessName", "contactName"]) expect(businessRegistrationSchema.safeParse({ details: { ...details, [key]: "" }, email }).success).toBe(false);
+    expect(businessRegistrationSchema.safeParse({ details, email: "invalid" }).success).toBe(false);
   });
   it("does not accept residential input as business registration", () => {
     expect(registrationDetails({ kolahai_business_registration: { ...details, customerType: "residential", customerName: "Bilal" } })).toBeNull();
